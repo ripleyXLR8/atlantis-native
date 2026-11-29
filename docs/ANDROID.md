@@ -1,6 +1,7 @@
 # Atlantis Native on Android
 
-Status: milestone M3, on the `android/m3` branch. It runs Atlantis: The
+Status: preview (milestone M3), merged into `main` for 0.10.0; the APK is
+not part of the releases yet. It runs Atlantis: The
 Lost Tales on an Android phone or tablet (arm64, Android 8 or later).
 Atlantis II, III, Evolution and The Secrets of Atlantis (Atlantis V,
 the French DVD) start from a chosen folder or the app's own folder

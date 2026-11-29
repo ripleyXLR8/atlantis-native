@@ -1092,8 +1092,11 @@ pub struct Gsoo {
     /// Hook 1's and the line match's answers, by text (the lookups are
     /// searches of the whole table).
     tags: Mutex<HashMap<Vec<u8>, Option<[u8; TAG_LEN]>>>,
-    lines: Mutex<HashMap<(Vec<u8>, i32, i32), GsooDraw>>,
+    lines: Mutex<GsooLines>,
 }
+
+/// The drawn lines' answers, by text and place.
+type GsooLines = HashMap<(Vec<u8>, i32, i32), GsooDraw>;
 
 impl Gsoo {
     pub fn new(table: GsooTable, face: FontFace) -> Gsoo {

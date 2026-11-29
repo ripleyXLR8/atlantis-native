@@ -38,10 +38,10 @@ China, Yucatán and Xibalba, Shamballa and Atlantis, with every puzzle (see
 *Atlantis III: The New World* (2001) plays from start to end as well, on
 the desktop and in the browser: from the Hoggar desert through the Land
 of the Dead and the other worlds to the credits, with its dialogs,
-menus, saves and every puzzle. Three editions are known: GOG.com's, in
-English, French, German and Spanish, the French retail CD (2001, three
-CDs) and the Italian *Atlantis Collection* DVD (2014) (see
-[Atlantis III](docs/GUIDE.md#atlantis-iii)). It has been
+menus, saves and every puzzle: GOG.com's edition, in English, French,
+German and Spanish, the French, North American, Portuguese, Swedish,
+Taiwanese, Chinese and Czech retail CDs and the Italian *Atlantis
+Collection* DVD (2014) (see [Atlantis III](docs/GUIDE.md#atlantis-iii)). It has been
 checked mostly by automated replays against the original's code and by
 the developer's own play, not yet by many players: reports are welcome.
 
@@ -272,6 +272,88 @@ image or copies of its three CDs (see [The web version](docs/GUIDE.md#the-web-ve
 > mouse, an on-screen keyboard types the names; the controls are in the
 > port's `atlantisnative/atlantisnative.md`. It needs glibc 2.31 or newer
 > and the system's SDL2, as PortMaster's firmwares have.
+
+## Progress by edition
+
+How far each edition is, on one scale. It is the state on the desktop
+and in the browser; the Android build, in progress, is not counted. No
+edition has been played by many players yet: reports are welcome.
+
+- 🟢 **Complete**: plays from start to end. The whole story has been
+  played on this edition's own files (by an automated replay or
+  walkthrough; for the first game's reference CD and GOG.com edition, by
+  the developer), and the engine has been through review rounds against
+  the original.
+- 🟡 **Playable, less checked**: plays from start to end with the engine
+  and story of a 🟢 edition. What this edition does differently (its
+  program, texts, fonts, discs) is checked by its own tests, but its
+  whole story has not been replayed on its own files.
+- 🟠 **Preview**: starts and plays, each part checked by tests, but not
+  yet played through from start to end.
+
+*Atlantis: The Lost Tales*
+
+| Edition | Status | How it was checked |
+|---|---|---|
+| CD, 2001 build (English) | 🟢 | the reference: every puzzle against the original's runs, every script command, review rounds, played to the end |
+| CD, May 1997 (English) | 🟡 | subtitles of every dialog line against its own code, a new game's first line |
+| US CD (Interplay, August 1997) | 🟡 | subtitles of every dialog line; a new game to its first dialog, a save and its load |
+| French CD, August 1997 | 🟡 | subtitles of every dialog line |
+| French CD, May 1997 | 🟡 | subtitles of every dialog line, menu fonts, a new game's first line |
+| German CD, August 1997 | 🟡 | subtitles of every dialog line, menu fonts |
+| German CD, May 1997 | 🟡 | subtitles of every dialog line; a new game to its first dialog, a save and its load |
+| Dutch CD, Swedish CD (June 1997) | 🟡 | subtitles of every dialog line, their letters, the files read from the disc in the drive |
+| Spanish CD, Italian CD (1997) | 🟡 | subtitles of every dialog line, their letters, the Italian menus |
+| Czech CD (2000) | 🟡 | subtitles of every dialog line, Czech letters; a new game to its first dialog, a save and its load |
+| Brazilian CD (1997) | 🟡 | every chapter the scripts reach, chained and resumed from the original's checkpoints; the only known dump has damaged sectors on disc 2 (a few films, one panorama) |
+| CD with patch 1.01 | 🟡 | its program, its texts and fixes per language |
+| GOG.com | 🟢 | played to the end by the developer; its program's tables and fixes, the original's saves read |
+| *Atlantis Collection* (Italian DVD, 2014) | 🟡 | the patch's program and GOG.com's data, both covered; a new game to its first dialog |
+| Chinese CDs (Traditional 1998, Simplified 1999) | 🟡 | start-up to the in-game menu; subtitles, menus and captions |
+| Cryo's DVD (1998, eight languages), Perfect Edition | 🟡 | subtitles of every dialog line per language; a new game to its first dialog, a save and its load per language |
+
+*Atlantis II*
+
+| Edition | Status | How it was checked |
+|---|---|---|
+| French CD (1.00) | 🟢 | the whole game with the mouse, from the intro to the credits; every puzzle; review rounds |
+| CD with patch 1.01 | 🟡 | its program is the Swedish CD's (byte for byte but its date) over the French CD's data, both 🟢; not replayed together |
+| North American, German, Spanish, Swedish, Polish, Czech CDs | 🟢 | the whole game with the mouse on each CD's files |
+| Taiwanese CDs (Traditional Chinese and English disc 1) | 🟢 | the whole game with the mouse on each |
+| GOG.com | 🟢 | the whole game with the mouse; each language's texts |
+| *Atlantis Collection* (Italian DVD, 2014) | 🟢 | the whole game with the mouse |
+
+*Atlantis III*
+
+| Edition | Status | How it was checked |
+|---|---|---|
+| GOG.com (English, French, German, Spanish) | 🟢 | the whole story against the original's interpreter, in each language; played with every puzzle solved from the player's input; review rounds |
+| *Atlantis Collection* (Italian DVD, 2014) | 🟢 | the whole story against the same run; its program's differences |
+| French CD (2001) | 🟡 | the intro, a new game and the disc change; its data are GOG.com's |
+| North American, Portuguese, Swedish, Czech CDs | 🟡 | the intro, a new game and the disc change, the fonts of its texts |
+| Taiwanese CD, Chinese CD | 🟡 | the intro, a new game and the disc change; every dialog line laid out as the original lays it |
+
+*Atlantis Evolution*: GOG.com's 2012 program and the original 2004 program
+
+| Edition | Status | How it was checked |
+|---|---|---|
+| GOG.com (five languages) | 🟢 | the whole story replayed from a new game to the end through the player's input; scripts, pictures, sounds and films against the original's; a review round |
+| 2004 CD (English; The Adventure Company and European) | 🟠 | each part against the original's code (menus, saves, scripts, dialogs, films, music, the eight mini-games); a story walk from a new game to chapter 6 |
+| *Atlantis Collection* (Italian DVD, 2014) | 🟠 | as the 2004 CD; its installer leaves out the second CD, which must come from the English CD's installation |
+| Czech *Level* DVD (2007) | 🟠 | as the 2004 CD; its files and texts |
+
+*The Secrets of Atlantis*
+
+| Edition | Status | How it was checked |
+|---|---|---|
+| French DVD (2006) | 🟢 | played by the developer; an automated walkthrough of the nine chapters to the credits, and a game over; the scripts against Lua 5.0's own interpreter; ten review rounds |
+| International DVD, English | 🟢 | the walkthrough in English, from its cabinets |
+| International DVD, German, Italian, Spanish | 🟡 | each language's texts and fonts, the German first view and a dialog |
+| North-American CDs (2007) | 🟢 | the walkthrough on the three CDs' files |
+| *Atlantis Collection* (Italian DVD, 2014) | 🟢 | the walkthrough on an Italian installation |
+
+The walkthroughs of *The Secrets of Atlantis* run without a window; the
+international DVD has not yet been played on a device.
 
 ## You need the game
 

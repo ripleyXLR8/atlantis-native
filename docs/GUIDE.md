@@ -119,13 +119,17 @@ the Chinese CD (亚特兰蒂斯3 新世界, 2002, three CDs, Simplified Chinese)
 the Czech CD (GAME4U Speciál 10, 2003, three CDs) and
 the Italian *Atlantis Collection* DVD (installed);
 other editions are unknown and untested (see [Atlantis III](#atlantis-iii)). For Atlantis Evolution:
-GOG.com's release, in English, French, German, Italian and Spanish, and
-the 2004 CD (English, in progress) and the Italian *Atlantis Collection*
-DVD's 2004 program (installed, with the English CD's second disc) (see
+GOG.com's release, in English, French, German, Italian and Spanish,
+the 2004 CD (English, in progress), the Italian *Atlantis Collection*
+DVD's 2004 program (installed, with the English CD's second disc) and
+the Czech *Level* DVD's (installed) (see
 [Atlantis Evolution](#atlantis-evolution)). For The Secrets of Atlantis:
 the French DVD (2006) and the international DVD (English, German,
-Italian, Spanish), their drive, files, image or installation (see
-[The Secrets of Atlantis](#the-secrets-of-atlantis)).
+Italian, Spanish), their drive, files, image or installation, the
+North-American CDs (2007) and the Italian *Atlantis Collection* DVD
+(installed) (see [The Secrets of Atlantis](#the-secrets-of-atlantis)).
+How far each edition is checked: see the README's
+[Progress by edition](../README.md#progress-by-edition).
 The editions the project is looking for, and how their owners can help,
 are listed in [Wanted editions](WANTED.md).
 Another edition of the first game is

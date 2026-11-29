@@ -614,7 +614,8 @@ fn raw_disc_images_read_as_their_iso_copies() {
         #[cfg(windows)]
         std::os::windows::fs::symlink_file(p, &link).unwrap();
     }
-    let (files, build) = A2Files::open_dir(&dir, &[alone.clone()]).expect("game folder");
+    let (files, build) =
+        A2Files::open_dir(&dir, std::slice::from_ref(&alone)).expect("game folder");
     assert_eq!(build.id, "atlantis2-cd-fr-2199552");
     assert_eq!(files.disc_numbers(), vec![1, 2, 3, 4]);
     for n in 1..=4u8 {
