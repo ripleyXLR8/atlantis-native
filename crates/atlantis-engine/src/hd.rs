@@ -1137,6 +1137,9 @@ pub struct HdLayer {
     /// [`ViewRenderer`]).
     pub on_card: bool,
     pub card_gen: u64,
+    /// The columns the last dialog picture moved its character by
+    /// (widescreen, see `dialog_shift`).
+    pub dialog_shift: isize,
 }
 
 impl HdLayer {
@@ -1215,19 +1218,30 @@ fn low_res_map(n: usize, tile: usize) -> Vec<usize> {
     (0..n).map(|i| i * 16 / tile).collect()
 }
 
+/// The rows of a 640x480 picture where the character (`is_char`) reaches
+/// its left and its right column.
+pub fn dialog_edge_rows(is_char: &impl Fn(usize) -> bool) -> (usize, usize) {
+    let rows = |x: usize| (0..SCREEN_H).filter(|&y| is_char(y * SCREEN_W + x)).count();
+    (rows(0), rows(SCREEN_W - 1))
+}
+
+/// Whether a character reaching an edge of the picture on `rows` rows
+/// stands cut by it (more than a twentieth of the height).
+pub fn dialog_edge_cut(rows: usize) -> bool {
+    rows > SCREEN_H / 20
+}
+
 /// Widescreen: the columns a dialog's character is moved by in the layer
 /// (`side` columns each side of the 4:3 picture). The original's
 /// characters often stand cut by the screen's edge; with the panorama past
 /// it the cut would show in the middle of a wide screen, so a character
-/// touching one edge of the picture (and not the other) is moved to the
-/// wide picture's edge.
-fn dialog_shift(is_char: &impl Fn(usize) -> bool, side: usize) -> isize {
+/// cut by one edge of the picture (`edges`: left, right) and not the other
+/// is moved to the wide picture's edge.
+fn dialog_shift(edges: (bool, bool), side: usize) -> isize {
     if side == 0 {
         return 0;
     }
-    let touching =
-        |x: usize| (0..SCREEN_H).filter(|&y| is_char(y * SCREEN_W + x)).count() > SCREEN_H / 20;
-    match (touching(0), touching(SCREEN_W - 1)) {
+    match edges {
         (true, false) => -(side as isize),
         (false, true) => side as isize,
         _ => 0,
@@ -1244,7 +1258,9 @@ fn dialog_shift(is_char: &impl Fn(usize) -> bool, side: usize) -> isize {
 /// the composite before the head, differs from `composite`) and the
 /// pixels next to it: a sliver face that only the larger raster draws
 /// stays out. With widescreen the character may be moved to the wide
-/// picture's edge (see `dialog_shift`).
+/// picture's edge (see `dialog_shift`): by the line's `edges` when given
+/// (the cuts of its whole video, so that it does not move from frame to
+/// frame), else by this frame's.
 #[allow(clippy::too_many_arguments)]
 pub fn compose_dialog(
     layer: &mut HdLayer,
@@ -1258,9 +1274,10 @@ pub fn compose_dialog(
     body: &[u8],
     head: Option<(&[u16], &[u8])>,
     smooth: bool,
+    edges: Option<(bool, bool)>,
 ) {
     let plan = dialog_plan(
-        layer, tile, side_tiles, pano, pre_head, composite, over, body, head, smooth,
+        layer, tile, side_tiles, pano, pre_head, composite, over, body, head, smooth, edges,
     );
     compose_dialog_plan(layer, view, &plan);
 }
@@ -1307,6 +1324,7 @@ pub fn dialog_plan<'a>(
     body: &[u8],
     head: Option<(&'a [u16], &'a [u8])>,
     smooth: bool,
+    edges: Option<(bool, bool)>,
 ) -> DialogPlan<'a> {
     layer.resize(tile, side_tiles);
     layer.on_card = false;
@@ -1326,7 +1344,11 @@ pub fn dialog_plan<'a>(
     let chars: Vec<u8> = (0..SCREEN_W * SCREEN_H)
         .map(|i| u8::from(char_at(i)))
         .collect();
-    let shift = dialog_shift(&|i| chars[i] != 0, layer.side);
+    let edges = edges.unwrap_or_else(|| {
+        let (l, r) = dialog_edge_rows(&|i| chars[i] != 0);
+        (dialog_edge_cut(l), dialog_edge_cut(r))
+    });
+    let shift = dialog_shift(edges, layer.side);
     // `over`: the composite with the overlay drawn over the head (the
     // SPF), or `composite` again.
     let over = if over.len() == composite.len() {
@@ -1370,6 +1392,7 @@ pub fn compose_dialog_plan(layer: &mut HdLayer, view: &[u32], plan: &DialogPlan<
     let (side, lw) = (plan.side, plan.layer_width);
     let cols = low_res_map(w, tile);
     let (composite, over, has_over, shift) = (plan.composite, plan.over, plan.has_over, plan.shift);
+    layer.dialog_shift = shift;
     let chars = &plan.chars;
     let is_char = |i: usize| chars[i] != 0;
     let head = plan.head;
@@ -2381,7 +2404,7 @@ mod tests {
         }
         compose_dialog(
             &mut layer, tile, side_tiles, &view, &pano, &composite, &composite, &composite, &body,
-            None, false,
+            None, false, None,
         );
         let at = |x: usize, y: usize| layer.pixels[y * w + x];
         // The band moves with the body (black, not the view).
@@ -2412,9 +2435,32 @@ mod tests {
             &[],
             None,
             false,
+            None,
         );
         assert_eq!(layer.pixels[300 * w + side + 250], 0x00ff_0000);
         assert_eq!(layer.pixels[300 * w + 250], 0x0011_1111);
+        // Given the line's edges (cut by the left one in another frame of
+        // its video), the same frame is moved with the others.
+        compose_dialog(
+            &mut layer,
+            tile,
+            side_tiles,
+            &view,
+            &pano,
+            &composite,
+            &composite,
+            &composite,
+            &[],
+            None,
+            false,
+            Some((true, false)),
+        );
+        assert_eq!(layer.pixels[300 * w + 250], 0x00ff_0000);
+        assert_eq!(layer.pixels[300 * w + side + 299], 0x0011_1111);
+        // and a frame cut by the left edge stays put when the line's video
+        // is cut by both.
+        assert_eq!(dialog_shift((true, true), side), 0);
+        assert_eq!(dialog_shift((false, true), side), side as isize);
     }
 
     #[test]
@@ -2444,6 +2490,7 @@ mod tests {
             &[],
             Some((&head, &mask)),
             false,
+            None,
         );
         assert_eq!((layer.width, layer.height), (w, h));
         assert_eq!(layer.pixels[0], 0x0011_1111);

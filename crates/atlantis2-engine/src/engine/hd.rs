@@ -268,6 +268,7 @@ impl Engine {
                     &d.body,
                     head,
                     smooth,
+                    None,
                 );
                 hd.card_gen = hd.card_gen.wrapping_add(1);
                 let gen = hd.card_gen;
@@ -345,6 +346,7 @@ impl Engine {
             &d.body,
             head,
             smooth,
+            None,
         );
         hd.layer.base.copy_from_slice(&d.composite);
         if let Some(t0) = t0 {
