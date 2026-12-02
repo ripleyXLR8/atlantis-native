@@ -555,8 +555,10 @@ impl Dialogs {
         let objects = Self::sprites(e, &mut self.object_sprites, "OBJETS1.SPR").await;
 
         let mut ubb = None;
+        let mut edges = None;
         if let Some(name) = &l.video {
             if let Some(d) = e.read(name).await {
+                edges = video_edges(&d);
                 match UbbVideo::new(d) {
                     Ok(v) => ubb = Some(v),
                     Err(err) => log::warn!("{name}: {err}"),
@@ -614,7 +616,10 @@ impl Dialogs {
             voice_off_step: l.voice_off && !talking_head,
             kept_screen: l.keep_screen.then(|| e.sys.screen.borrow().clone()),
             kept_hd: l.keep_screen && e.sys.hd_shown(),
-            hd: LineHd::default(),
+            hd: LineHd {
+                edges,
+                ..LineHd::default()
+            },
             ubb,
             spf_count: spf.as_deref().map_or(0, spw_frame_count) as usize,
             spf,
@@ -1175,7 +1180,41 @@ struct LineHd {
     /// The pixels the body video drew in this frame (its runs, see
     /// `ubb_ia_coverage`): the character, which a wide picture may move.
     body: Vec<u8>,
+    /// The edges of the picture that cut the character in the line's
+    /// video (left, right; see [`video_edges`]).
+    edges: Option<(bool, bool)>,
     valid: bool,
+}
+
+/// The edges of the 640x480 picture (left, right) that cut a dialog
+/// video's character in any frame of its loop, from the pixels its runs
+/// draw (`ubb_ia_coverage`); `None` for another size or a broken video.
+///
+/// The widescreen HD picture moves a character cut by one edge to the
+/// wide picture's edge (`crate::hd::dialog_plan`). Decided frame by frame,
+/// a character whose cut varies around the threshold with its animation
+/// moved back and forth by the whole side during the line (Creon's camera
+/// 5 video in his first conversation, CHAPI011 /125 C, crosses it every
+/// few frames); the original never moves the video (FUN_00450b08 draws
+/// every frame at the screen's origin), so the line keeps one place, that
+/// of its whole video.
+pub fn video_edges(data: &[u8]) -> Option<(bool, bool)> {
+    let mut v = UbbVideo::new(data).ok()?;
+    if (v.width(), v.height()) != (SCREEN_W, SCREEN_H) {
+        return None;
+    }
+    let (mut left, mut right) = (0, 0);
+    for _ in 0..v.frame_count().max(1) {
+        let f = v.next_frame().ok()?;
+        let body = ubb_ia_coverage(f.ia, N);
+        let (l, r) = crate::hd::dialog_edge_rows(&|i| body[i] != 0);
+        left = left.max(l);
+        right = right.max(r);
+    }
+    Some((
+        crate::hd::dialog_edge_cut(left),
+        crate::hd::dialog_edge_cut(right),
+    ))
 }
 
 impl LinePlayer {
@@ -1239,6 +1278,7 @@ impl LinePlayer {
             &self.hd.body,
             drawn.then_some((&self.hd.head_pixels[..], &self.hd.head_mask[..])),
             e.sys.hd_options().smooth_interface,
+            self.hd.edges,
         );
         layer.base.copy_from_slice(&self.composite);
         drop(layer);
@@ -1548,6 +1588,74 @@ mod off1_tests {
         let mut version = apc.clone();
         version[11] = b'1';
         assert!(voice_pcm(&version).is_none());
+    }
+
+    /// Widescreen HD, Creon's camera-5 line of his first conversation
+    /// (CHAPI011 /125 C, in the throne room, view 278): the character is moved to
+    /// the wide picture's left edge in every frame. Decided frame by frame,
+    /// the video's cut by the left edge crossing the threshold every few
+    /// frames moved him back and forth by the whole side (a player's
+    /// report); the original draws every frame at the same place
+    /// (FUN_00450b08).
+    #[test]
+    fn widescreen_dialog_character_does_not_jump() {
+        let Some(dir) = std::env::var_os("ATLANTIS_DATA") else {
+            eprintln!("ATLANTIS_DATA not set: skipped");
+            return;
+        };
+        let g = Game::open(Arc::new(StdDir::new(dir))).expect("the game directory");
+        if !g.big.contains("WAV\\ATA0125C.SYC") {
+            eprintln!("no CHAPI011 /125 C lip-sync: skipped");
+            return;
+        }
+        let (sys, mut e, _trace) = engine(g);
+        // 1920 x 1080 has 7 tile columns each side of its 1440-pixel picture
+        let (tile, side_tiles) = (24, 7);
+        sys.set_hd_tile(Some(tile));
+        sys.set_hd_side_tiles(side_tiles);
+        sys.set_hd_options(crate::hd::HdOptions {
+            widescreen: true,
+            ..Default::default()
+        });
+        let line = ConLine {
+            speaker: "Creon".into(),
+            params: "cam5".into(),
+            text: "Creon".into(),
+            ..ConLine::default()
+        };
+        let mut req = request(125, 'C', line);
+        req.perso = 525;
+        let task = async move {
+            // CHAPI009 /118 (changeWam=trone.wam, Vue=278, chapter=11).
+            assert!(e.load_wam("TRONE.WAM").await);
+            e.next_place_id = Some(278);
+            e.do_place_change().await;
+            assert!(e.warp_loaded, "view 278");
+            e.subtitles = false;
+            let mut d = Dialogs::new();
+            d.line(&mut e, &req).await;
+        };
+        let mut runner = Runner::new(sys.clone(), task);
+        let (mut frame, mut shifts) = (0u64, Vec::new());
+        while runner.step(frame * 16) {
+            frame += 1;
+            assert!(frame < 20_000, "the line did not end");
+            // a click after 3.2 s (40 frames of the video) ends it
+            if frame == 200 {
+                button(&sys, MouseButton::Left, true);
+            }
+            if frame == 202 {
+                button(&sys, MouseButton::Left, false);
+            }
+            // (the layer is sized at the first dialog picture)
+            let l = sys.hd.borrow();
+            if l.side > 0 {
+                shifts.push(l.dialog_shift);
+            }
+        }
+        assert!(shifts.len() > 100, "{} HD frames of {frame}", shifts.len());
+        shifts.dedup();
+        assert_eq!(shifts, [-((side_tiles * tile) as isize)]);
     }
 
     struct Seen {
