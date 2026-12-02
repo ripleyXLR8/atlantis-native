@@ -567,8 +567,9 @@ fn dialog_texts_and_fonts() {
 /// as the Internet Archive's copies of the French CD are) as from their
 /// ISO copies (2048-byte sectors): a folder holding only the raw images
 /// opens the game, the four discs found, and their files read the same
-/// bytes. Needs both kinds of image in `ATLANTIS2_DISCS` (an image whose
-/// size is no multiple of 2048 is a raw one); skipped otherwise.
+/// bytes. Needs the four raw images in `ATLANTIS2_DISCS` (an image whose
+/// size is no multiple of 2048 is a raw one); the comparison with the ISO
+/// copies is made when the folder also holds them.
 #[test]
 fn raw_disc_images_read_as_their_iso_copies() {
     use atlantis_data::disc_image::DiscImage;
@@ -599,8 +600,8 @@ fn raw_disc_images_read_as_their_iso_copies() {
         .filter(|(_, s)| s % 2048 == 0)
         .map(|(p, _)| p)
         .collect();
-    if raw.len() != 4 || iso.len() != 4 {
-        atlantis2_data::testing::missing("ATLANTIS2_DISCS: not both the raw and the ISO images");
+    if raw.len() != 4 || !(iso.is_empty() || iso.len() == 4) {
+        atlantis2_data::testing::missing("ATLANTIS2_DISCS: not the four raw images");
         return;
     }
     // A folder holding only the raw images (links to them).
@@ -621,6 +622,16 @@ fn raw_disc_images_read_as_their_iso_copies() {
     for n in 1..=4u8 {
         let origin = files.disc_origin(n).unwrap();
         assert!(origin.starts_with(&alone.display().to_string()), "{origin}");
+    }
+    // Each disc's file, read from its raw image.
+    for n in 1..=4u8 {
+        let a = files.read_from_disc(n, Folder::Warp, "ti0002.hnm").unwrap();
+        assert!(!a.is_empty(), "disc {n}");
+    }
+    if iso.is_empty() {
+        eprintln!("ATLANTIS2_DISCS: no ISO copies, the raw images not compared with them");
+        let _ = std::fs::remove_dir_all(&alone);
+        return;
     }
     // Each raw image against its ISO copy: the same tree, the same bytes
     // for the first files of each folder of datas_a2.
@@ -654,7 +665,18 @@ fn raw_disc_images_read_as_their_iso_copies() {
         assert!(compared >= 6, "{compared}");
     }
     // Through the game's files: a disc's file as from the ISO copies.
-    let (copies, _) = A2Files::open_dir(&dir, &[discs]).expect("game folder");
+    let copies_dir = std::env::temp_dir().join(format!("atlantis2-iso-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&copies_dir);
+    std::fs::create_dir_all(&copies_dir).unwrap();
+    for p in &iso {
+        let link = copies_dir.join(p.file_name().unwrap());
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(p, &link).unwrap();
+        #[cfg(windows)]
+        std::os::windows::fs::symlink_file(p, &link).unwrap();
+    }
+    let (copies, _) =
+        A2Files::open_dir(&dir, std::slice::from_ref(&copies_dir)).expect("game folder");
     for n in 1..=4u8 {
         let a = files.read_from_disc(n, Folder::Warp, "ti0002.hnm").unwrap();
         assert_eq!(
@@ -663,4 +685,5 @@ fn raw_disc_images_read_as_their_iso_copies() {
         );
     }
     let _ = std::fs::remove_dir_all(&alone);
+    let _ = std::fs::remove_dir_all(&copies_dir);
 }
