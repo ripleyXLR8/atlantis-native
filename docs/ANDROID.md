@@ -1,6 +1,6 @@
 # Atlantis Native on Android
 
-Status: preview (milestone M3), merged into `main` for 0.10.0; the APK is
+Status: preview (milestone M3), merged into `main` for 0.10.0, still a preview in 1.0.0; the APK is
 not part of the releases yet. It runs Atlantis: The
 Lost Tales on an Android phone or tablet (arm64, Android 8 or later).
 Atlantis II, III, Evolution and The Secrets of Atlantis (Atlantis V,
