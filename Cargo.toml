@@ -29,7 +29,7 @@ exclude = ["vendor/rilua", "vendor/winit"]
 winit = { path = "vendor/winit" }
 
 [workspace.package]
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/ripleyXLR8/atlantis-native"
