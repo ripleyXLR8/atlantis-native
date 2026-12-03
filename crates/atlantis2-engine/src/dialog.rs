@@ -887,6 +887,7 @@ pub fn compose_with(
             Some(st) => st.coverage(&mut d.body, pitch),
             None => d.body.fill(0),
         }
+        d.edges = stream.and_then(HnmStream::edges);
         d.pre_head.clear();
         d.pre_head.extend_from_slice(out);
         d.composite.clear();

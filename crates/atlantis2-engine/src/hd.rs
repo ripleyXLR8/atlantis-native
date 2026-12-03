@@ -790,6 +790,9 @@ pub struct DialogHd {
     pub head: Vec<u16>,
     pub zbuf: Vec<u32>,
     pub mask: Vec<u8>,
+    /// The body video's cut edges for the whole line, left and right
+    /// ([`crate::hnm_stream::video_edges`]); `None` without a video.
+    pub edges: Option<(bool, bool)>,
     /// A head was drawn; the frame was captured.
     pub drawn: bool,
     pub ready: bool,
