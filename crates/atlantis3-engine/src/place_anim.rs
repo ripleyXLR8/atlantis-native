@@ -623,6 +623,23 @@ impl Slots {
         }
     }
 
+    /// The 2004 program's `GOTOFRAMEPERSO` (atlantis4-cd-en-3022848
+    /// @ 0x0044fda5..0x0044fdf4): the first slot with that id (kind and
+    /// shown not tested) at frame `frame` (+0x08), and its clock moved
+    /// there: +0x46c := (now − +0x454 + acc) − frame / fps (+0x448,
+    /// integer division; FUN_00451b30), so the step's clock frame
+    /// (@ 0x0043b11a) goes on from `frame` (whole seconds of it) instead of
+    /// going back to the play's time. `GOTOFRAMEOBJET` (@ 0x00450051)
+    /// writes the frame only ([`Slots::goto_frame`]).
+    pub fn goto_frame_perso_2004(&mut self, id: i32, frame: i32, now: f64) {
+        if let Some(s) = self.slots.iter_mut().find(|s| s.id == id) {
+            s.frame = frame;
+            if s.fps != 0 {
+                s.offset = (now - s.start) - f64::from(frame / s.fps);
+            }
+        }
+    }
+
     /// `ANIM_THE_FRAME` (@ 0x00449ab1): the first slot with that id
     /// animated or frozen.
     pub fn set_animated(&mut self, id: i32, on: bool) {

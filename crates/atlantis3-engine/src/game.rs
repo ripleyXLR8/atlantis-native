@@ -690,8 +690,11 @@ impl Game {
             });
         }
         game.menus.encoder.rows = thumb_rows;
-        // `AtlScarabee_MainInit` (@ 0x004d67b0).
-        game.scarab_reload_banks();
+        // `AtlScarabee_MainInit` (@ 0x004d67b0). The 2004 program has no
+        // scarab case: no `Scarabee` in atlantis4-cd-en-3022848.
+        if !game.files.is_evolution_2004() {
+            game.scarab_reload_banks();
+        }
         if !game.with_script(|s, h| s.boot_a3(h)) {
             return Err(GameError::Script(game.script_error()));
         }
@@ -4225,6 +4228,16 @@ impl Game {
         &self.slots
     }
 
+    /// The frame of the first shown place-animation slot with this id, any
+    /// kind (the 2004 program's lookups @ 0x0044bf1e, 0x0044cc14).
+    fn shown_slot_frame(&self, id: i32) -> Option<i32> {
+        self.slots
+            .slots
+            .iter()
+            .find(|s| s.id == id && s.shown)
+            .map(|s| s.frame)
+    }
+
     /// Seeds `rand` (the original seeds it with the clock).
     pub fn seed(&mut self, seed: u32) {
         self.rand = Rand::new(seed);
@@ -4811,9 +4824,13 @@ impl Host for Game {
                     self.gboy_reload_banks();
                 }
                 // Every WAM's: the skull's and the remote's (@ 0x004c3794,
-                // @ 0x004c3799).
-                self.crane_reload_banks();
-                self.tele_reload_banks();
+                // @ 0x004c3799). Not the 2004 program's: neither
+                // `GrandCrane` nor `Telecommande.spr` is in
+                // atlantis4-cd-en-3022848, and its CDs have neither file.
+                if !self.files.is_evolution_2004() {
+                    self.crane_reload_banks();
+                    self.tele_reload_banks();
+                }
                 true
             }
             Err(e) => {
@@ -4876,11 +4893,23 @@ impl Host for Game {
     fn perso_frame_2004(&mut self, id: i32) -> i32 {
         // @ 0x0044cc14..0x0044cc4a: slot −4 (id) and +0x28 (shown), any
         // kind; the frame +0x08 (table 0x006ea3b4, 0x4a0 bytes a slot).
-        self.slots
-            .slots
-            .iter()
-            .find(|s| s.id == id && s.shown)
-            .map_or(0, |s| s.frame)
+        self.shown_slot_frame(id).unwrap_or(0)
+    }
+
+    /// The `NUMFRAMEPERSO` / `NUMFRAMEOBJET` conditions of the 2004
+    /// program's `CondValue` (atlantis4-cd-en-3022848
+    /// @ 0x0044be70..0x0044bf77): the frame (+0x08) of the first slot of
+    /// the table 0x006ea3b4 (count 0x006ffc1c) whose id (−4) is NAME's and
+    /// that is shown (+0x28 = 1), any kind; none → the script's −1 (a
+    /// character) or 0 (an object). Without it every `numframeperso<…`
+    /// held and every `numframeperso>…` failed (the spaceport guards'
+    /// captures on arrival, issue #9). *Atlantis III*'s scripts have no
+    /// such condition: its program keeps the default.
+    fn anim_frame(&mut self, id: i32) -> Option<i32> {
+        if !self.files.is_evolution_2004() {
+            return None;
+        }
+        self.shown_slot_frame(id)
     }
 
     fn play_voice_2004(&mut self, values: [i32; 5]) {
@@ -4946,6 +4975,9 @@ impl Host for Game {
             AnimOp::Play { kind, id, number } => {
                 self.tr_entity(kind, id, |e| format!("anim {e} {number} {kind} 2"));
                 self.slots.play(id, kind, number);
+            }
+            AnimOp::GotoFrame { kind: 1, id, frame } if self.slots.evolution => {
+                self.slots.goto_frame_perso_2004(id, frame, self.now);
             }
             AnimOp::GotoFrame { id, frame, .. } => self.slots.goto_frame(id, frame),
             AnimOp::TheFrame { id, on, .. } => self.slots.set_animated(id, on),
