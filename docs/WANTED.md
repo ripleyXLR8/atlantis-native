@@ -127,7 +127,7 @@ voices).
 | Priority | Title on the box | Country, publisher | Year | Medium | How to recognise it |
 |---|---|---|---|---|---|
 | 🔴 **most wanted** | *Atlantis Evolution*, French | France | 2004 | 4 CD | French voices and texts; no dump of the first edition is known |
-| 🟠 wanted | *Atlantis Evolution*, Hits Collection | France | — | 4 CD | Barcode 5390102491123; Redump [22045](http://redump.org/disc/22045/)–22048 |
+| 🟠 wanted | *Atlantis Evolution*, Hits Collection | France | — | 4 CD | Barcode 5390102491123; Redump [22045](http://redump.org/disc/22045/)–22048. A player's install shows its program is the Italian *Atlantis Collection*'s, byte for byte (Atlantis Native names the edition from its French data); the discs themselves have not been seen |
 | 🟠 wanted | *Atlantis Evolution*, Italian | Italy | 2004 | 4 CD | Redump [113743](http://redump.org/disc/113743/)–113746. Its second disc would complete the Italian *Atlantis Collection*'s install, which lacks it, with the Italian edition's own files |
 | 🟠 wanted | *Atlantis Evolution*, Atari Real Value | Italy | — | 1 DVD | Barcode 8033064531045; Redump [71146](http://redump.org/disc/71146/) |
 | 🟠 wanted | *Atlantis Evolution*, German, Spanish or other languages | — | 2004 | CD | Any box: their program has never been seen |

@@ -119,6 +119,37 @@ fn variable_add_and_subtract() {
     assert_eq!(var(&g, "ANIM_GARDE8"), 8);
 }
 
+/// The `numframeperso<NAME,n` / `>` conditions (@ 0x0044bef6..0x0044bf77):
+/// the frame of NAME's first shown slot, −1 without one (issue #9: the
+/// port's −1 always made the spaceport guard's `<` captures true).
+#[test]
+fn numframeperso_condition_reads_the_shown_slot() {
+    let Some((mut g, _)) = cabin() else { return };
+    let (k, name) = shown_perso(&g);
+    g.test_slots_mut().slots[k].frame = 7;
+    let text = format!(
+        "/INIT\r\n/FININIT\r\n\r\n/001\r\n/con(numframeperso>{name},5)&(flag5=0)\r\n\
+         /set(flag5=1)\r\n/002\r\n/con(numframeperso<{name},7)&(flag6=0)\r\n\
+         /set(flag6=1)\r\n/003\r\n/con(numframeperso<{name},0)&(flag7=0)\r\n\
+         /set(flag7=1)\r\n/000\r\n"
+    );
+    assert!(g.script_mut().unwrap().set_chapter_text(text.as_bytes()));
+    g.ctrl_scenar_in();
+    assert_eq!(flag(&g, 5), 1, "frame 7 > 5");
+    g.ctrl_scenar_in();
+    assert_eq!(flag(&g, 6), 0, "frame 7 is not < 7");
+    assert_eq!(flag(&g, 7), 0, "frame 7 is not < 0");
+    // Hidden: no shown slot, −1.
+    let id = g.slots().slots[k].id;
+    for s in g.test_slots_mut().slots.iter_mut().filter(|s| s.id == id) {
+        s.shown = false;
+    }
+    g.ctrl_scenar_in();
+    assert_eq!(flag(&g, 6), 1, "no shown slot: −1 < 7");
+    g.ctrl_scenar_in();
+    assert_eq!(flag(&g, 7), 1, "no shown slot: −1 < 0");
+}
+
 /// `VUE=` (@ 0x0044e185..0x0044e1be): `ARRIVEEVUE` := the new view.
 #[test]
 fn vue_sets_arriveevue_to_the_new_view() {

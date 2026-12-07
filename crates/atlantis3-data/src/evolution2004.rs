@@ -62,7 +62,7 @@ pub struct Build {
 /// DVD's, and the Czech *Level* DVD's, the collection's file under the
 /// edition's own id ([`identify_install`]; [`identify`] gives the
 /// collection's row, the first with that MD5).
-pub const KNOWN_BUILDS: [Build; 3] = [
+pub const KNOWN_BUILDS: [Build; 4] = [
     Build {
         id: "atlantis4-cd-en-3022848",
         label: "Atlantis Evolution (2004), CD",
@@ -107,6 +107,22 @@ pub const KNOWN_BUILDS: [Build; 3] = [
         ],
         tch_east_europe: true,
     },
+    // The French *Hits Collection* CDs (Redump 22045..22048): the
+    // collection's program, byte for byte, as a player's install reports
+    // it (size and MD5, issue #9; its discs not seen), with French data
+    // (`loc\voix\fra`, `loc\text\fra`).
+    Build {
+        id: HITS_FR_BUILD,
+        label: "Atlantis Evolution (2004), Hits Collection",
+        language: "French",
+        size: 3_022_848,
+        pe_timestamp: 0x4165_4813,
+        md5: [
+            0x13, 0xc5, 0x7a, 0x67, 0x50, 0xa2, 0xe5, 0x6e, 0xf1, 0x87, 0x11, 0x6a, 0x9c, 0x03,
+            0x1a, 0xc5,
+        ],
+        tch_east_europe: true,
+    },
 ];
 
 /// The Italian *Atlantis Collection*'s program's id in [`KNOWN_BUILDS`].
@@ -115,6 +131,10 @@ pub const COLLECTION_BUILD: &str = "atlantis4-collection-it-3022848";
 /// The Czech *Level* 153 DVD's edition's id in [`KNOWN_BUILDS`]: an alias
 /// of [`COLLECTION_BUILD`] (the same file).
 pub const DVD_CS_BUILD: &str = "atlantis4-dvd-cs-3022848";
+
+/// The French *Hits Collection*'s edition's id in [`KNOWN_BUILDS`]: an
+/// alias of [`COLLECTION_BUILD`] (the same file).
+pub const HITS_FR_BUILD: &str = "atlantis4-hits-fr-3022848";
 
 /// The folders of disc 2's world data (`cd2\datas\<folder>`) in the CD's
 /// installation, 1142 files: the folders the Italian *Atlantis
@@ -262,14 +282,24 @@ pub fn identify(exe: &[u8]) -> Result<&'static Build, ExeError> {
 /// The edition of the install `src` whose program is `build`: the
 /// collection's program with Czech texts (`cd0\datas\loc\text\tch\`,
 /// which the Italian collection does not have) is the Czech *Level* DVD's
-/// ([`DVD_CS_BUILD`]); any other stays `build`.
+/// ([`DVD_CS_BUILD`]), with French texts (`cd0\datas\loc\text\fra\`)
+/// the French *Hits Collection*'s ([`HITS_FR_BUILD`]); any other stays
+/// `build`.
 pub fn edition_of(src: &dyn atlantis_data::FileSource, build: &'static Build) -> &'static Build {
-    if build.id == COLLECTION_BUILD && !src.list("cd0/datas/loc/text/tch").is_empty() {
-        if let Some(cs) = KNOWN_BUILDS.iter().find(|b| b.id == DVD_CS_BUILD) {
-            return cs;
-        }
+    if build.id != COLLECTION_BUILD {
+        return build;
     }
-    build
+    let edition = if !src.list("cd0/datas/loc/text/tch").is_empty() {
+        DVD_CS_BUILD
+    } else if !src.list("cd0/datas/loc/text/fra").is_empty() {
+        HITS_FR_BUILD
+    } else {
+        return build;
+    };
+    KNOWN_BUILDS
+        .iter()
+        .find(|b| b.id == edition)
+        .unwrap_or(build)
 }
 
 /// The edition of the install `src`: its program identified
@@ -621,6 +651,22 @@ mod tests {
         // The CD's program stays the CD's whatever its texts.
         assert_eq!(edition_of(&m, &KNOWN_BUILDS[0]).id, KNOWN_BUILDS[0].id);
         assert_eq!(install_languages(&m), (b"gbr".to_vec(), b"tch".to_vec()));
+        // French texts and voices: the French *Hits Collection* (issue #9:
+        // it was labelled the Italian collection).
+        let fr = &KNOWN_BUILDS[3];
+        assert_eq!(
+            (fr.md5, fr.size, fr.pe_timestamp),
+            (it.md5, it.size, it.pe_timestamp)
+        );
+        let mut m = MemFiles::new();
+        m.insert("cd0/datas/loc/text/fra/dial.txt", vec![0]);
+        m.insert("cd0/datas/loc/voix/fra/a.ogg", vec![0]);
+        assert_eq!(edition_of(&m, it).id, HITS_FR_BUILD);
+        assert_eq!(
+            edition_label(edition_of(&m, it)),
+            "Atlantis Evolution (2004), Hits Collection, French"
+        );
+        assert_eq!(install_languages(&m), (b"fra".to_vec(), b"fra".to_vec()));
         // No voices: the texts' language for both.
         let mut m = MemFiles::new();
         m.insert("cd0/datas/loc/text/gbr/dial.txt", vec![0]);
