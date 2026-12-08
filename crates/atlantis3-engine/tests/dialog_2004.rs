@@ -363,3 +363,70 @@ fn a_spw_speaker_shows_its_place_animation() {
     assert!(black(&g, 0) && black(&g, 75) && black(&g, h - 76));
     assert!(!black(&g, h / 2));
 }
+
+/// The frames of dialog `n` line `l`'s voice (the last page's granule).
+fn voice_frames(g: &Game, n: i32, l: i32) -> u64 {
+    let dir = std::path::PathBuf::from(std::env::var_os("ATLANTIS4_CD").unwrap());
+    let lang = g.startup.voice_language();
+    let path = dir.join(format!("cd0/datas/loc/voix/{lang}/AT{n:04}{l:02}.ogg"));
+    atlantis3_engine::music2004::ogg_frames(&std::fs::read(path).unwrap())
+}
+
+/// Issue #10: `Perform` (FUN_0046dfa0 @ 0x0046e417) ends a line when
+/// `FSOUND_IsPlaying(7)` is false, that is once the voice's last frame has
+/// played, however late it started. Here the sound output starts the
+/// voice 0.3 s after the line (a slow frame, the output's buffer): the line
+/// lasts until every frame of the voice has played. (The port ended it at
+/// the voice's length on the game's clock, and stopped the channel with
+/// 0.3 s of it unplayed.)
+#[test]
+fn a_late_output_plays_the_whole_voice() {
+    use atlantis3_engine::audio::CHANNEL_VOICE;
+    let Some((mut g, mut t)) = cabin() else {
+        return;
+    };
+    g.run_command("(DIAL=5,off)");
+    assert_eq!(g.dialog_2004(), Some((5, 1, true, false)));
+    let frames = voice_frames(&g, 5, 1);
+    let start = t;
+    let mut late = 0.3f64;
+    let mut played = 0;
+    while g.dialog_2004().is_some() {
+        assert!(t < start + 30.0, "the dialog did not end");
+        played = g.audio.played(CHANNEL_VOICE).unwrap_or(played);
+        t += 0.04;
+        g.step(t);
+        // The output: 0.04 s a step, less what is still late.
+        let skip = late.min(0.04);
+        late -= skip;
+        let n = ((0.04 - skip) * 44100.0).round() as usize;
+        if n > 0 {
+            g.audio.play_silently(n, 44100);
+        }
+    }
+    assert_eq!(
+        played, frames,
+        "the whole voice played before the line ended"
+    );
+    assert!(t - start >= 0.3 + frames as f64 / 44100.0);
+}
+
+/// Without a sound output nothing moves the channel on: the line ends when
+/// the voice's length has passed on the game's clock.
+#[test]
+fn without_an_output_a_line_lasts_its_voice() {
+    let Some((mut g, mut t)) = cabin() else {
+        return;
+    };
+    g.run_command("(DIAL=5,off)");
+    let secs = voice_frames(&g, 5, 1) as f64 / 44100.0;
+    let start = t;
+    assert!(run_until(&mut g, &mut t, 30.0, |g| g
+        .dialog_2004()
+        .is_none()));
+    assert!(
+        t - start >= secs && t - start < secs + 0.1,
+        "{} for {secs}",
+        t - start
+    );
+}
