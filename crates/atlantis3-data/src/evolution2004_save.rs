@@ -44,7 +44,7 @@
 //! read `[UNKNOWN]`: this reader takes them in the writer's order.
 
 use crate::atl::{atof, atoi, TextCursor};
-use crate::save::{format_f, letters_only, value, Lines, PersoDialogs, Subject, DIALOG_HEADER};
+use crate::save::{format_f, value, Lines, PersoDialogs, Subject, DIALOG_HEADER};
 
 /// The number of script variables saved (0x0070d4f8 .. 0x0070d9a8).
 pub const VAR_COUNT: usize = 300;
@@ -190,9 +190,11 @@ impl SaveGame2004 {
 
     /// Reads a save in the loader's order (FUN_00460b50): the values two
     /// bytes after a line's `=`, the variables as whole lines, the flags up
-    /// to the `=` and to the line's end, the objects' letters only; the
-    /// quaternion lines by key in what follows. A short file reads as 0 or
-    /// empty.
+    /// to the `=` and to the line's end, the objects as whole lines (the
+    /// loader's letters-only copy of each name, FUN_0044a970 @ 0x00462cca,
+    /// is thrown away: the lookup @ 0x00462d45..0x00462d58 takes the line
+    /// read, so `POULIE2` stays `POULIE2`); the quaternion lines by key in
+    /// what follows. A short file reads as 0 or empty.
     pub fn parse(data: &[u8]) -> SaveGame2004 {
         let mut r = Lines::new(data);
         let current_cd = atoi(value(&r.line()));
@@ -210,9 +212,7 @@ impl SaveGame2004 {
             flags.push((index, v));
         }
         let nb_objet = atoi(value(&r.line()));
-        let objects = (0..nb_objet.max(0))
-            .map(|_| letters_only(&r.line()))
-            .collect();
+        let objects = (0..nb_objet.max(0)).map(|_| r.line()).collect();
         r.line();
         let nb_perso = atoi(value(&r.line()));
         let mut dialogs = Vec::new();
@@ -331,7 +331,7 @@ mod tests {
             chapitre: 1,
             vars,
             flags: vec![(3, 1), (2047, 9)],
-            objects: vec![b"OBJET".to_vec()],
+            objects: vec![b"POULIE2".to_vec(), b"CORDE_FORET".to_vec()],
             dialogs: vec![PersoDialogs {
                 perso: 2,
                 subjects: vec![Subject {

@@ -757,3 +757,37 @@ fn the_gameboy() {
     assert!(g.inventory_open());
     assert!(!g.carte_2004_open());
 }
+
+/// Issue #11: a save keeps the bag's objects by name (FUN_0045f080
+/// @ 0x00460231..0x004602f9 writes each node's `#OBJETS#` name) and the
+/// loader looks each line up whole (FUN_00460b50 @ 0x00462d45..
+/// 0x00462d61: FUN_00466f70 on the line read; the letters-only copy of
+/// FUN_0044a970 @ 0x00462cca is freed unused). The port matched the
+/// names' letters only, so `POULIE2` (the purple pulley) came back as the
+/// first object whose letters are `POULIE`, `POULIE1`, refused as already
+/// in the bag: the pulley was gone. Every bag object of the scripts whose
+/// letters another object shares before it is checked.
+#[test]
+fn a_load_keeps_the_objects_with_digits() {
+    let Some((mut g, _)) = cabin() else { return };
+    let names = [
+        "POULIE1",
+        "POULIE2",
+        "SEAU2",
+        "DISQUE_1",
+        "DISQUE_2",
+        "CORDE_FORET",
+    ];
+    for n in names {
+        g.run_command(&format!("(sacados={n})"));
+    }
+    let want: Vec<i32> = std::iter::once(object(&g, "ALLUMETTES"))
+        .chain(names.iter().map(|n| object(&g, n)))
+        .collect();
+    assert_eq!(bag(&g), want);
+    let name = g.save_game().unwrap();
+    let text = g.saved(&name).unwrap().to_vec();
+    let mut g2 = game().unwrap();
+    assert!(g2.load_save_text("game1_9.sav", text));
+    assert_eq!(bag(&g2), want, "the bag after the load");
+}
