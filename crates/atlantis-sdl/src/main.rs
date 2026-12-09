@@ -35,7 +35,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use atlantis_data::{Game, StdDir};
-use atlantis_engine::audio::Mixer;
+use atlantis_engine::audio::{Mixer, SilentOut};
 use atlantis_engine::options_menu::{MenuAction, MenuValues, OptionsMenu};
 use atlantis_engine::persist::DirStore;
 use atlantis_engine::subtitles::SubtitleFont;
@@ -327,6 +327,11 @@ fn main() {
         }
     });
 
+    // Without a sound output the mix is played into nothing at the game's
+    // clock, so that the voices still end (the voices leave the mixer only
+    // as an output plays them).
+    let mut silent = _device.is_none().then(|| SilentOut::from_ms(0));
+
     // The game's clock: the time since `t0`, without the time in the menu.
     let mut t0 = Instant::now();
     let mut next_frame = t0;
@@ -532,6 +537,9 @@ fn main() {
             }
 
             let ms = now.duration_since(t0).as_millis() as u64;
+            if let Some(s) = &mut silent {
+                s.play_to(&sys.mixer, ms);
+            }
             // With `--original` (`Enhancements::background_run` off), the
             // original's hold while its window is not the active one (its
             // input poll `FUN_0041a298` pumps messages while the

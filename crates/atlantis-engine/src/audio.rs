@@ -337,9 +337,60 @@ fn mix(frame: &mut [f32], channels: usize, l: f32, r: f32) {
     }
 }
 
+/// The mix played into nothing at the game's pace, for a front end with
+/// no sound output (none from the start, or the device gone): the voices
+/// leave the mixer's list only as the output plays them ([`Mixer::fill`]),
+/// so without this a line's voice, a `NewSound` or an ambient slot would
+/// never end.
+#[derive(Clone, Copy, Debug)]
+pub struct SilentOut {
+    /// The frames played out, at [`SilentOut::RATE`].
+    at: u64,
+}
+
+impl SilentOut {
+    /// The rate the mix is played out at.
+    pub const RATE: u32 = 44_100;
+
+    /// Playing out from the game's clock `ms` on.
+    pub fn from_ms(ms: u64) -> SilentOut {
+        SilentOut {
+            at: ms * u64::from(Self::RATE) / 1000,
+        }
+    }
+
+    /// The mix played out up to the game's clock `ms` and dropped (nothing
+    /// moves while the mixer is paused, as with an output).
+    pub fn play_to(&mut self, mixer: &Mixer, ms: u64) {
+        let due = ms * u64::from(Self::RATE) / 1000;
+        let mut buf = [0.0f32; 2 * 1024];
+        while self.at < due {
+            let n = (due - self.at).min(1024) as usize;
+            mixer.fill(&mut buf[..2 * n], Self::RATE, 2);
+            self.at += n as u64;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_voice_ends_when_played_out_silently() {
+        let m = Mixer::new();
+        let pcm = Pcm {
+            rate: 22_050,
+            channels: 1,
+            samples: Arc::new(vec![1000; 22_050]),
+        };
+        let id = m.play(pcm, false, 127, 0);
+        let mut out = SilentOut::from_ms(500);
+        out.play_to(&m, 1000);
+        assert!(m.is_playing(id), "half of it played");
+        out.play_to(&m, 1600);
+        assert!(!m.is_playing(id), "played out");
+    }
 
     #[test]
     fn one_shot_ends_and_balance_attenuates_far_side() {
