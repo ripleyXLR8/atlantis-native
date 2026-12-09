@@ -124,14 +124,30 @@ fn closest_key_frame<D: AsRef<[u8]>>(v: &BinkVideo<D>, target: u32) -> u32 {
     }
 }
 
-/// A line's voice: the Ogg file streamed to [`CHANNEL_VOICE`], playing
-/// until its length (the last page's granule position over its rate) has
-/// passed on the game's clock (FMOD's `IsPlaying`, FUN_0042ffd0, taken as
-/// "not at the end yet" [INFERRED]).
+/// A line's voice: the Ogg file streamed to [`CHANNEL_VOICE`] (FMOD channel
+/// 7). `Perform` (FUN_0046dfa0) ends the line when `IsPlaying` (FUN_0042ffd0
+/// @ 0x0046e417) is false: for a kind-2 sound `FSOUND_IsPlaying(7)`
+/// (@ 0x00430079, the import 0x006992f0), true until the mixer has played
+/// the sample's last frame. So the line lasts as long as its voice is
+/// heard, whenever the samples started to play.
+///
+/// The port's mix has no "playing" of its own without a sound output: the
+/// voice plays while its stream has frames not yet played, and, when the
+/// output does not move the channel on (none, or one that stopped), until
+/// its length (the last page's granule position over its rate) has passed
+/// on the game's clock from the line's start.
 pub(crate) struct Voice {
     sound: FilmSound,
     end: f64,
+    /// The channel's frames played at the last test, and when they last
+    /// moved on (`-inf`: never).
+    played: u64,
+    moved: f64,
 }
+
+/// How long the output may leave the voice's channel in place past the
+/// voice's length before the line is taken as over (seconds).
+const VOICE_STALL: f64 = 0.25;
 
 impl Voice {
     fn open(audio: &crate::audio::Audio, data: Vec<u8>, gain: f32, now: f64) -> Option<Voice> {
@@ -144,13 +160,26 @@ impl Voice {
         Some(Voice {
             sound,
             end: now + frames as f64 / f64::from(rate),
+            played: 0,
+            moved: f64::NEG_INFINITY,
         })
     }
 
-    /// Streams ahead; whether it still plays at `now`.
+    /// Streams ahead; whether it still plays at `now` (`FSOUND_IsPlaying`).
     fn playing(&mut self, audio: &crate::audio::Audio, now: f64) -> bool {
-        self.sound.pump(audio);
-        now < self.end
+        // Another sound took the channel away (`FSOUND_StopSound(7)`).
+        let Some(played) = audio.played(CHANNEL_VOICE) else {
+            return false;
+        };
+        if !self.sound.pump(audio) {
+            // Every frame decoded and played.
+            return false;
+        }
+        if played != self.played {
+            self.played = played;
+            self.moved = now;
+        }
+        now < self.end || now - self.moved < VOICE_STALL
     }
 
     fn stop(self, audio: &crate::audio::Audio) {
