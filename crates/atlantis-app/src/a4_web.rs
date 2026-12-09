@@ -371,7 +371,8 @@ impl Viewer {
             return;
         }
         let core = self.game.borrow().sounds.core();
-        self.web.audio = start_sound(core);
+        // (the page's output is not watched: `web_out` reports no loss)
+        self.web.audio = start_sound(core, &Default::default());
         self.game.borrow_mut().sounds.headless = self.web.audio.is_none();
     }
 

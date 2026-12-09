@@ -341,6 +341,22 @@ pub struct A3App {
     /// The 2004 program ([`run_evolution_2004`]): its start-up logos and
     /// start page in place of the intro.
     evolution_2004: bool,
+    /// Set by the output when its device goes away (a headset unplugged):
+    /// the default device is then opened again ([`A3App::output_lost`]).
+    audio_lost: Arc<std::sync::atomic::AtomicBool>,
+}
+
+/// The default output device's stream pulling from the game's mix;
+/// `lost` set when the device goes away.
+fn open_output(
+    game: &Game,
+    lost: &Arc<std::sync::atomic::AtomicBool>,
+) -> Option<cpal::Stream> {
+    let audio = game.audio.clone();
+    crate::audio_out::start_watched(
+        move |out, rate, channels| audio.fill(out, rate, channels),
+        lost.clone(),
+    )
 }
 
 /// The first free `a3-<n>.png` in `dir`.
@@ -360,10 +376,8 @@ impl A3App {
         // The saves' `DateAndTime` in local time.
         game.utc_offset = crate::a2::utc_offset_now;
         let fullscreen = fullscreen || game.startup.config.full_screen;
-        let audio = game.audio.clone();
-        let stream = crate::audio_out::start_with(move |out, rate, channels| {
-            audio.fill(out, rate, channels);
-        });
+        let audio_lost = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stream = open_output(&game, &audio_lost);
         let shown = (game.width(), game.height());
         A3App {
             game,
@@ -379,6 +393,7 @@ impl A3App {
             #[cfg(target_os = "android")]
             frame: None,
             _audio: stream,
+            audio_lost,
             shown,
             shift_until: None,
             to_library: false,
@@ -598,6 +613,20 @@ impl A3App {
         }
     }
 
+    /// The output's device gone while the game plays (cpal calls back no
+    /// more): the default device opened again. Without one the game goes
+    /// on as with no output: the dialog voices and the 2004 program's end
+    /// on the game's clock once their channel stands still.
+    fn output_lost(&mut self) {
+        use std::sync::atomic::Ordering;
+        if !self.audio_lost.swap(false, Ordering::Relaxed) || self._audio.is_none() {
+            return;
+        }
+        log::warn!("audio output lost");
+        self._audio = None;
+        self._audio = open_output(&self.game, &self.audio_lost);
+    }
+
     /// Started from the game library: Shift until `shift_until` goes back
     /// to it.
     fn started_from_library(&mut self, shift_until: Option<Instant>) {
@@ -797,6 +826,7 @@ impl ApplicationHandler for A3App {
                 if self.shift_until.is_some_and(|t| Instant::now() >= t) {
                     self.shift_until = None;
                 }
+                self.output_lost();
                 let now = self.start.elapsed().as_secs_f64();
                 // Android: the touch screen's next button action.
                 #[cfg(target_os = "android")]

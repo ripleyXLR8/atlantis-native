@@ -264,6 +264,11 @@ pub struct App {
     /// Fractions of the relative motion not yet sent.
     rel_acc: (f64, f64),
     audio: Option<cpal::Stream>,
+    /// Set by the output when its device goes away (a headset unplugged):
+    /// the stream is then opened again on the default device, or the mix
+    /// played out silently ([`App::output_lost`]).
+    #[cfg(not(target_arch = "wasm32"))]
+    audio_lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// The browser starts sound only after a user gesture.
     audio_pending: bool,
     /// Without a sound output (in the browser until the sound starts, on
@@ -436,6 +441,8 @@ impl App {
             last_cursor: None,
             rel_acc: (0.0, 0.0),
             audio: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            audio_lost: Default::default(),
             audio_pending: true,
             #[cfg(target_arch = "wasm32")]
             silent: Some(SilentOut::from_ms(0)),
@@ -806,7 +813,7 @@ impl App {
             self.audio_pending = false;
             #[cfg(not(target_arch = "wasm32"))]
             {
-                self.audio = audio_out::start(self.sys.mixer.clone());
+                self.audio = self.open_output();
                 // No device: the mix played into nothing from now on, as
                 // Atlantis II does, so that the voices still end.
                 self.silent = self
@@ -843,6 +850,35 @@ impl App {
     fn play_silent(&mut self, ms: u64) {
         if let Some(s) = &mut self.silent {
             s.play_to(&self.sys.mixer, ms);
+        }
+    }
+
+    /// The default device's stream pulling from the mixer, watched for
+    /// the device going away.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn open_output(&self) -> Option<cpal::Stream> {
+        let mixer = self.sys.mixer.clone();
+        audio_out::start_watched(
+            move |out, rate, channels| mixer.fill(out, rate, channels),
+            self.audio_lost.clone(),
+        )
+    }
+
+    /// The output's device gone while the game plays (cpal calls back no
+    /// more): the default device opened again; when there is none, the
+    /// mix played out silently from the game's clock `ms`, as without a
+    /// device from the start.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn output_lost(&mut self, ms: u64) {
+        use std::sync::atomic::Ordering;
+        if !self.audio_lost.swap(false, Ordering::Relaxed) || self.audio.is_none() {
+            return;
+        }
+        log::warn!("audio output lost");
+        self.audio = None;
+        self.audio = self.open_output();
+        if self.audio.is_none() {
+            self.silent = Some(SilentOut::from_ms(ms));
         }
     }
 
@@ -913,6 +949,7 @@ impl App {
             self.next_frame = now + FRAME; // fell behind: do not catch up
         }
         let ms = now.duration_since(self.start).as_millis() as u64;
+        self.output_lost(ms);
         // Without a device the mix is played out at the game's clock, held
         // or not, as an output plays it.
         self.play_silent(ms);

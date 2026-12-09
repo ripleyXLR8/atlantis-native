@@ -872,20 +872,27 @@ const SHIFT_GRACE: Duration = Duration::from_millis(2000);
 /// (`paused`), and in the browser while the page is hidden (its redraws
 /// stop then, its sound output does not: the voices are kept where they
 /// are, even when the page's change was not seen as held).
-fn open_audio(engine: &Engine, paused: &Arc<AtomicBool>) -> Option<cpal::Stream> {
+fn open_audio(
+    engine: &Engine,
+    paused: &Arc<AtomicBool>,
+    lost: &Arc<AtomicBool>,
+) -> Option<cpal::Stream> {
     let voices = engine.voices().clone();
     let silent = paused.clone();
     #[cfg(target_arch = "wasm32")]
     let hidden = a2_web::page_hidden;
     #[cfg(not(target_arch = "wasm32"))]
     let hidden = || false;
-    crate::audio_out::start_with(move |out, rate, channels| {
-        if silent.load(Ordering::Relaxed) || hidden() {
-            out.fill(0.0);
-        } else {
-            voices.fill(out, rate, channels);
-        }
-    })
+    crate::audio_out::start_watched(
+        move |out, rate, channels| {
+            if silent.load(Ordering::Relaxed) || hidden() {
+                out.fill(0.0);
+            } else {
+                voices.fill(out, rate, channels);
+            }
+        },
+        lost.clone(),
+    )
 }
 
 /// The window's application: the game, its sound started (in the
@@ -899,19 +906,17 @@ pub fn window_app(
     // The sound stops while the game is held (the options menu open, the
     // window without the focus): silence, the voices kept where they are.
     let paused = Arc::new(AtomicBool::new(false));
+    #[allow(unused_mut)]
+    let mut app = A2App::new(engine, label, fullscreen, size, None, paused, Instant::now());
     #[cfg(not(target_arch = "wasm32"))]
-    let audio = open_audio(&engine, &paused);
-    #[cfg(target_arch = "wasm32")]
-    let audio = None;
-    A2App::new(
-        engine,
-        label,
-        fullscreen,
-        size,
-        audio,
-        paused,
-        Instant::now(),
-    )
+    {
+        app._audio = open_audio(&app.engine, &app.paused, &app.audio_lost);
+        if app._audio.is_some() {
+            // The output plays the voices out.
+            app.silent = None;
+        }
+    }
+    app
 }
 
 /// Whether the game is held: while the port's options menu is open, and
@@ -1010,6 +1015,7 @@ impl A2App {
             #[cfg(target_arch = "wasm32")]
             web: WebFront::new(),
             silent,
+            audio_lost: Arc::new(AtomicBool::new(false)),
             clock: GameClock::new(now),
             engine,
             fullscreen,
@@ -1070,6 +1076,10 @@ pub struct A2App {
     /// Without a sound output: the primary frames the mix has been played
     /// to so far, on the game's clock.
     silent: Option<u64>,
+    /// Set by the output when its device goes away (a headset unplugged):
+    /// the default device is then opened again, or the mix played into
+    /// nothing ([`A2App::output_lost`]).
+    audio_lost: Arc<AtomicBool>,
     /// The game's clock: it starts with the window and stands still while
     /// the game is held (the options menu open, the window without the
     /// focus).
@@ -1243,6 +1253,7 @@ impl A2App {
         // The pass's time is the one it was due at, as the original's
         // passes keep the pace of the screen's refresh.
         self.engine.set_clock(self.clock.secs(self.next_frame));
+        self.output_lost();
         self.play_silent();
         if let Some((w, h)) = self.frame_size() {
             self.picture.prepare(&mut self.engine, w, h);
@@ -1251,6 +1262,23 @@ impl A2App {
         let (w, h) = self.engine.screen_size();
         self.screen.resize(w * h, 0);
         self.engine.pass(Some(&mut self.screen));
+    }
+
+    /// The output's device gone while the game plays (cpal calls back no
+    /// more, so no voice would end): the default device opened again; when
+    /// there is none, the mix played into nothing from the game's clock on,
+    /// as without a device from the start.
+    fn output_lost(&mut self) {
+        if !self.audio_lost.swap(false, Ordering::Relaxed) || self._audio.is_none() {
+            return;
+        }
+        log::warn!("audio output lost");
+        self._audio = None;
+        self._audio = open_audio(&self.engine, &self.paused, &self.audio_lost);
+        if self._audio.is_none() {
+            let rate = atlantis2_engine::sound::PRIMARY_RATE;
+            self.silent = Some((self.engine.clock() * f64::from(rate)) as u64);
+        }
     }
 
     /// Without a sound device, the mix played up to the game's clock and
@@ -1607,7 +1635,7 @@ impl A2App {
             return;
         }
         self.web.audio_pending = false;
-        self._audio = open_audio(&self.engine, &self.paused);
+        self._audio = open_audio(&self.engine, &self.paused, &self.audio_lost);
         if self._audio.is_some() {
             // The output plays the voices out from now on.
             self.silent = None;

@@ -772,6 +772,15 @@ impl Sounds {
     }
 
     /// Mixes (and drops) the frames up to `ms` on the game clock.
+    /// The output gone at the game's clock `now_ms` (its device unplugged,
+    /// none to open instead): the mix goes on on the game's clock from
+    /// there, as without an output from the start.
+    pub fn lose_output(&mut self, now_ms: f64) {
+        self.headless = true;
+        let mut c = lock(&self.core);
+        c.frames = (now_ms.max(0.0) * f64::from(oalmix::RATE) / 1000.0) as u64;
+    }
+
     fn pump(&mut self, ms: f64) {
         let target = (ms.max(0.0) * f64::from(oalmix::RATE) / 1000.0) as u64;
         let mut c = lock(&self.core);
@@ -904,6 +913,33 @@ mod tests {
         // A missing file: the old track stops, nothing plays.
         s.play_music(&f, "...");
         assert!(!s.music.is_playing());
+    }
+
+    /// An output that stops pulling (its device gone): nothing ends until
+    /// [`Sounds::lose_output`], after which the mix goes on on the game's
+    /// clock from that moment.
+    #[test]
+    fn a_lost_output_hands_the_mix_to_the_game_clock() {
+        let f = files();
+        let mut s = Sounds::new("fr");
+        s.headless = false;
+        s.play_sound(&f, "Sounds/SFX/short.wav", "Sounds/SFX/short.wav", 1);
+        for t in 1..20 {
+            s.update(&f, 33.0 * f64::from(t));
+        }
+        assert!(s.take_events().is_empty(), "no output pulled the mix");
+        s.lose_output(33.0 * 19.0);
+        let mut ended_at = None;
+        for t in 20..60 {
+            s.update(&f, 33.0 * f64::from(t));
+            if !s.take_events().is_empty() {
+                ended_at = Some(33.0 * f64::from(t));
+                break;
+            }
+        }
+        // 100 ms of sound from the loss at 627 ms, + the 50 ms pass.
+        let t = ended_at.expect("the one-shot ended");
+        assert!((700.0..=850.0).contains(&t), "{t}");
     }
 
     #[test]
