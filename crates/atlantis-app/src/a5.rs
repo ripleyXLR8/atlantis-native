@@ -590,7 +590,11 @@ impl A5App {
             return;
         };
         let now = Instant::now();
-        let dt = now.duration_since(self.last).as_secs_f64().min(0.25);
+        let real = now.duration_since(self.last).as_secs_f64();
+        let dt = real.min(0.25);
+        // The time the cap drops still counts for a film's picture, which
+        // Bink paces in real time beside its voice.
+        play.frame_late(real - dt);
         self.last = now;
         // Android: the touch screen's next action, one a frame (a menu's
         // press after the cursor moved there).
