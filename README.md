@@ -654,6 +654,18 @@ On Linux, install the ALSA headers first (`libasound2-dev` or
   Xbox-style one (an Xbox Wireless Controller over Bluetooth, for one)
   without any `controls.ini` (see the [technical notes](docs/TECHNICAL.md#the-sdl2-front-end-handhelds-and-portmaster)).
 
+## Thanks
+
+- [DarkWolf7275](https://github.com/DarkWolf7275), who played Atlantis
+  Evolution's original 2004 program from start to end with Atlantis
+  Native and reported what went wrong, with saves, logs and the images
+  of his French *Hits Collection* CDs: the spaceport guard who caught
+  the player at once ([#9](https://github.com/ripleyXLR8/atlantis-native/issues/9)),
+  the voices cut before the end of their lines
+  ([#10](https://github.com/ripleyXLR8/atlantis-native/issues/10)) and the
+  purple pulley lost on loading a save
+  ([#11](https://github.com/ripleyXLR8/atlantis-native/issues/11)).
+
 ## Code signing policy
 
 Windows builds are to be signed with a free code signing certificate
