@@ -1108,23 +1108,18 @@ impl Script {
         self.fatal.is_none()
     }
 
-    /// The bag rebuilt by the 2004 loader (FUN_0042b960 empties the object
-    /// list; each name looked up in the defnames, FUN_00467e60 /
-    /// FUN_00466f70, and added, FUN_0042a980): the one place the save code
-    /// touches the bag, as *Atlantis III*'s ([`Script::load_a3`]) by the
-    /// names' letters.
+    /// The bag rebuilt by the 2004 loader (FUN_00460b50 @ 0x0046268b:
+    /// FUN_0042b960 empties the object list; each line, @ 0x00462d45..
+    /// 0x00462d61: FUN_00467e60 its sprite, FUN_00466f70 its `#OBJETS#` id,
+    /// FUN_0042a980 added). The id is the defnames lookup of the whole name
+    /// (its leading run of letters, digits and `_`, as `SACADOS=` does): the
+    /// letters-only copy FUN_0044a970 makes @ 0x00462cca is freed unused, so
+    /// `POULIE2` comes back as `POULIE2`, not as the first object whose
+    /// letters are `POULIE` (issue #11).
     pub fn restore_bag_2004(&mut self, host: &mut dyn Host, objects: &[Vec<u8>]) {
         self.bag.clear();
-        let letters =
-            |n: &[u8]| -> Vec<u8> { n.iter().copied().filter(u8::is_ascii_alphabetic).collect() };
         for name in objects {
-            let want = letters(name);
-            let found = (0..self.names.len(defnames::OBJETS)).find(|&i| {
-                self.names
-                    .name(defnames::OBJETS, i)
-                    .is_some_and(|n| letters(n).eq_ignore_ascii_case(&want))
-            });
-            let Some(id) = found else {
+            let Ok(id) = self.names.id(defnames::OBJETS, name) else {
                 log::warn!("Load: objet {} inconnu", String::from_utf8_lossy(name));
                 continue;
             };
