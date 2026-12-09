@@ -233,13 +233,14 @@ fn main() {
     // install folder run it too).
     if args.first().map(String::as_str) == Some("--evolution2004") {
         let fullscreen = args.iter().any(|a| a == "--fullscreen");
-        args.retain(|a| a != "--fullscreen");
+        let original = args.iter().any(|a| a == "--original");
+        args.retain(|a| a != "--fullscreen" && a != "--original");
         let Some(dir) = args.get(1) else {
-            eprintln!("--evolution2004 <install folder> [--fullscreen]");
+            eprintln!("--evolution2004 <install folder> [--fullscreen] [--original]");
             std::process::exit(2);
         };
         install_panic_hook(log_file.is_some() || !std::io::stderr().is_terminal());
-        if let Err(e) = atlantis_app::a3::run_evolution_2004(Path::new(dir), fullscreen) {
+        if let Err(e) = atlantis_app::a3::run_evolution_2004(Path::new(dir), fullscreen, original) {
             error_box(&e);
             std::process::exit(1);
         }
@@ -611,11 +612,6 @@ fn main() {
             not_a4.push("--widescreen");
         } else if force_hd {
             not_a4.push("--hd");
-        }
-        // The 2004 program (Atlantis III's engine) has no switch of its
-        // fixes from the command line.
-        if original && atlantis_app::a3::holds_evolution_2004(Path::new(&dir)) {
-            not_a4.push("--original");
         }
         refuse(&not_a4, "Atlantis Evolution's mode");
         let run = EventLoop::new()

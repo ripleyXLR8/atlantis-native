@@ -145,6 +145,32 @@ pub fn fixes_in(base: &Path, original: bool) -> Fixes {
     }
 }
 
+/// The 2004 program's bug fixes, from `base`'s `settings.ini` (written
+/// with its one key, `fix_smooth_turn`, on when there is none); `original`
+/// (`--original`) turns them off without writing the file. The others keep
+/// [`Fixes::original_depth`]'s values: they are *Atlantis III*'s and the
+/// 2004 program's start-up does not apply them.
+pub fn fixes_2004_in(base: &Path, original: bool) -> Fixes {
+    if original {
+        return Fixes::original();
+    }
+    let path = base.join(atlantis3_engine::fixes::SETTINGS_FILE);
+    let on = match std::fs::read(&path) {
+        Ok(d) => Fixes::parse(&String::from_utf8_lossy(&d)),
+        Err(_) => {
+            let f = Fixes::default();
+            if let Err(e) = std::fs::write(&path, f.to_text_2004()) {
+                log::warn!("{}: {e}", path.display());
+            }
+            f
+        }
+    };
+    Fixes {
+        smooth_turn: on.smooth_turn,
+        ..Fixes::original_depth()
+    }
+}
+
 /// The game in `dir`, its saves, `Atlantis3.cfg` and `settings.ini` in
 /// `base`; with the edition's name. `original` (`--original`): every bug
 /// fix off ([`fixes_in`]).
@@ -1014,8 +1040,8 @@ impl A3App {
 /// in `save/`, its `Atlantis4.cfg` read from there once the menus wrote
 /// it); the start-up's logos, then the start page. Opens a window on the
 /// game; returns when it is closed.
-pub fn run_evolution_2004(dir: &Path, fullscreen: bool) -> Result<(), String> {
-    let game = open_evolution_2004(dir, &evolution_2004_data_dir())?;
+pub fn run_evolution_2004(dir: &Path, fullscreen: bool, original: bool) -> Result<(), String> {
+    let game = open_evolution_2004_with(dir, &evolution_2004_data_dir(), original)?;
     let el = EventLoop::new().map_err(|e| format!("No window can be opened: {e}"))?;
     let mut app = A3App::new(game, fullscreen, true);
     app.evolution_2004 = true;
@@ -1032,8 +1058,9 @@ pub fn run_evolution_2004_on(
     dir: &Path,
     fullscreen: bool,
     shift_grace: bool,
+    original: bool,
 ) -> Result<Ended, String> {
-    let game = open_evolution_2004(dir, &evolution_2004_data_dir())?;
+    let game = open_evolution_2004_with(dir, &evolution_2004_data_dir(), original)?;
     run_evolution_2004_game_on(el, game, fullscreen, shift_grace)
 }
 
@@ -1143,7 +1170,13 @@ fn evolution_2004_incomplete_in(install: &dyn FileSource, shown: &Path) -> Optio
 /// player's own); refused when disc 2's world data are missing
 /// ([`evolution_2004_incomplete`]).
 pub fn open_evolution_2004(dir: &Path, base: &Path) -> Result<Game, String> {
-    open_evolution_2004_in(Arc::new(StdDir::new(dir)), dir, base)
+    open_evolution_2004_with(dir, base, false)
+}
+
+/// [`open_evolution_2004`]; `original` (`--original`): the fixes off
+/// ([`fixes_2004_in`]).
+pub fn open_evolution_2004_with(dir: &Path, base: &Path, original: bool) -> Result<Game, String> {
+    open_evolution_2004_in(Arc::new(StdDir::new(dir)), dir, base, original)
 }
 
 /// [`open_evolution_2004`] for the installation read through `install`
@@ -1152,6 +1185,7 @@ pub fn open_evolution_2004_in(
     install: Arc<dyn FileSource>,
     shown: &Path,
     base: &Path,
+    original: bool,
 ) -> Result<Game, String> {
     use atlantis3_data::evolution2004::Evolution2004Source;
     if let Some(why) = evolution_2004_incomplete_in(&*install, shown) {
@@ -1165,7 +1199,9 @@ pub fn open_evolution_2004_in(
         name: "datas/Atlantis4.cfg",
     }));
     let files = A3Files::evolution_2004(Arc::new(src));
-    let mut game = Game::new(files).map_err(|e| format!("{}: {e}", shown.display()))?;
+    let fixes = fixes_2004_in(base, original);
+    let mut game =
+        Game::with_fixes(files, fixes).map_err(|e| format!("{}: {e}", shown.display()))?;
     game.save_dir = Some(base.join("save"));
     game.menus_mut().cfg_path = Some(cfg_path);
     log::info!(
@@ -1210,6 +1246,27 @@ pub fn run_window_on(
 mod tests {
     use super::*;
 
+    /// The 2004 program's fixes: its `settings.ini` written with
+    /// `fix_smooth_turn` on, read back when changed, all off with
+    /// `--original` (the file left as it is); the other fixes keep the
+    /// values the 2004 start-up has always had.
+    #[test]
+    fn the_2004_program_has_its_settings_and_original() {
+        let base = std::env::temp_dir().join(format!("atlantis-2004fix-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let path = base.join(atlantis3_engine::fixes::SETTINGS_FILE);
+        let f = fixes_2004_in(&base, false);
+        assert_eq!(f, Fixes::original_depth());
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("fix_smooth_turn = 1"), "{text}");
+        std::fs::write(&path, "fix_smooth_turn = 0\n").unwrap();
+        assert!(!fixes_2004_in(&base, false).smooth_turn);
+        std::fs::write(&path, &text).unwrap();
+        assert_eq!(fixes_2004_in(&base, true), Fixes::original());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+        let _ = std::fs::remove_dir_all(&base);
+    }
     /// The game opens from GOG.com's folder with the player's own folder
     /// for its saves and settings, and starts: the intro, then the start
     /// page.

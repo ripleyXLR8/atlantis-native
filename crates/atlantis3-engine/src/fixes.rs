@@ -148,6 +148,16 @@ impl Fixes {
         s
     }
 
+    /// The text of the 2004 program's `settings.ini`: its one fix,
+    /// `fix_smooth_turn` (the others are *Atlantis III*'s and do nothing
+    /// there).
+    pub fn to_text_2004(&self) -> String {
+        format!(
+            "# Atlantis Native: Atlantis Evolution (2004)'s bug fixes (1 = on, 0 = the original's behaviour)\nfix_smooth_turn = {}\n",
+            u8::from(self.smooth_turn)
+        )
+    }
+
     /// The start-up's settings with the fixes applied, before any cube or
     /// path is built. `fix_warpres_cd`: when `Version` is `CD` (the
     /// options page's rule, @ 0x00455f25..0x004560bf) or the install has

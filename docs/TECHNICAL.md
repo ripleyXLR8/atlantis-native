@@ -4871,7 +4871,11 @@ beside the port's other settings (`a4::A4Settings` parses them through
 `Fixes::set`), written with the defaults when there is none; the web
 build keeps a `settings.ini` of the fixes alone in the browser's
 storage, as Atlantis III's page. The 2004 CD program, played by
-Atlantis III's engine, has its own (`fix_smooth_turn`, above).
+Atlantis III's engine, has its own (`fix_smooth_turn`, above), kept in
+the `settings.ini` of its `atlantis-evolution-2004` folder (or of its
+page's storage), written with it on when there is none, and off with
+`--original` (`--evolution2004 <folder> --original`, or `--original` with
+its folder or from the library) for the run (`a3::fixes_2004_in`).
 
 | Fix (`settings.ini` key) | Where in the code | What it changes |
 |---|---|---|

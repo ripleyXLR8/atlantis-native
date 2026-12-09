@@ -1552,7 +1552,7 @@ pub fn run_window_on(
     use winit::platform::run_on_demand::EventLoopExtRunOnDemand;
     // The 2004 CD program: Atlantis III's engine, its own window.
     if crate::a3::holds_evolution_2004(dir) {
-        return crate::a3::run_evolution_2004_on(el, dir, fullscreen, shift_grace);
+        return crate::a3::run_evolution_2004_on(el, dir, fullscreen, shift_grace, original);
     }
     let path = settings_path();
     let settings = load_settings(&path);

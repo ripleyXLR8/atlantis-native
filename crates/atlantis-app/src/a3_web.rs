@@ -210,12 +210,26 @@ pub fn start_evolution_2004(
         name: CFG_PATH_2004,
     }));
     let files = A3Files::evolution_2004(Arc::new(src));
-    let mut game =
-        Game::new(files).map_err(|e| JsValue::from(format!("Atlantis Evolution (2004): {e}")))?;
+    // Its one fix, `fix_smooth_turn` (`settings.ini` in the same storage,
+    // written when there is none), as the desktop's `fixes_2004_in`.
+    let on = match store.read(SETTINGS_FILE) {
+        Some(d) => atlantis3_engine::Fixes::parse(&String::from_utf8_lossy(&d)),
+        None => {
+            let f = atlantis3_engine::Fixes::default();
+            store.write(SETTINGS_FILE, f.to_text_2004().as_bytes());
+            f
+        }
+    };
+    let fixes = atlantis3_engine::Fixes {
+        smooth_turn: on.smooth_turn,
+        ..atlantis3_engine::Fixes::original_depth()
+    };
+    let mut game = Game::with_fixes(files, fixes)
+        .map_err(|e| JsValue::from(format!("Atlantis Evolution (2004): {e}")))?;
     game.unix_time = || (js_sys::Date::now() / 1000.0) as i64;
     let mut kept = 0;
     for name in store.list() {
-        if name == CFG_KEY_2004 {
+        if name == CFG_KEY_2004 || name == SETTINGS_FILE {
             continue;
         }
         if let Some(d) = store.read(&name) {
