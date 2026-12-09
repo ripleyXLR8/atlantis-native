@@ -965,19 +965,12 @@ impl Script {
         }
         self.bag.clear();
         for name in &d.objects {
-            // The loader keeps only the name's letters (@ 0x00445d00); the
-            // object whose name has the same letters is found (the
-            // original's run finds `HOG_OBJ_BATON` from `HOGOBJBATON`).
-            let letters = |n: &[u8]| -> Vec<u8> {
-                n.iter().copied().filter(u8::is_ascii_alphabetic).collect()
-            };
-            let want = letters(name);
-            let found = (0..self.names.len(defnames::OBJETS)).find(|&i| {
-                self.names
-                    .name(defnames::OBJETS, i)
-                    .is_some_and(|n| letters(n).eq_ignore_ascii_case(&want))
-            });
-            let Some(id) = found else {
+            // The loader looks the whole name up (@ 0x0045d585..0x0045d5ef:
+            // the line itself to 0x004615a0, 0x00460860 and the bag add
+            // 0x00429720); the letters-only copy 0x00445d00 makes of it
+            // @ 0x0045d558 is freed unused, so `LDM_PLUME3` comes back as
+            // `LDM_PLUME3`, not as the first object with its letters.
+            let Ok(id) = self.names.id(defnames::OBJETS, name) else {
                 log::warn!("Load: objet {} inconnu", String::from_utf8_lossy(name));
                 continue;
             };
