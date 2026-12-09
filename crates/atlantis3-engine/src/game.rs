@@ -63,6 +63,10 @@ pub use subtitles::{TextPrint, VoiceSlotState};
 /// A decoded sound: rate, channels, interleaved samples.
 type Decoded = (u32, u16, Arc<Vec<i16>>);
 
+/// How long no output may leave a dialog voice's channel in place past the
+/// voice's length before the line is taken as over (seconds).
+const VOICE_STALL: f64 = 0.25;
+
 /// The world folders (@ 0x004150b0..0x004151f0, index = `MONDE`).
 pub const WORLDS: [&str; 6] = ["", "hoggar", "ldm", "bagdad", "paleo", "inter"];
 
@@ -3588,6 +3592,8 @@ impl Game {
             saved_fov,
             video: None,
             voice_end: None,
+            voice_played: 0,
+            voice_moved: f64::NEG_INFINITY,
             voice_calls: 0,
             head_frame: 0,
             lipsync: None,
@@ -3688,6 +3694,8 @@ impl Game {
         let now = self.now;
         if let Some(r) = self.running.as_mut() {
             r.voice_end = end;
+            r.voice_played = 0;
+            r.voice_moved = f64::NEG_INFINITY;
             r.voice_calls = 0;
             r.head_frame = 0;
             r.lipsync = lipsync;
@@ -3697,9 +3705,19 @@ impl Game {
     }
 
     /// Whether the line's voice still plays (a missing voice never ends).
+    ///
+    /// The original asks the sound library (`CDialogue::Perform`
+    /// @ 0x00467120: the voice loaded and no longer playing), so a line
+    /// lasts until its last sample has been mixed, whenever the samples
+    /// started. Here: while the voice's channel holds samples not yet
+    /// played; when no output moves the channel on (none, or one that
+    /// stopped), until the voice's length has passed on the game's clock
+    /// and the channel has stood still for [`VOICE_STALL`].
     fn voice_playing(&mut self) -> bool {
         let model = self.voice_model;
         let now = self.now;
+        let queued = self.audio.is_playing(CHANNEL_VOICE);
+        let played = self.audio.played(CHANNEL_VOICE);
         let Some(r) = self.running.as_mut() else {
             return false;
         };
@@ -3709,7 +3727,18 @@ impl Game {
                 r.voice_calls += 1;
                 r.voice_calls <= n
             }
-            None => r.voice_end.is_none_or(|e| now < e),
+            None => match r.voice_end {
+                None => true,
+                // Every sample played, or the channel taken away.
+                Some(_) if !queued => false,
+                Some(end) => {
+                    if let Some(p) = played.filter(|&p| p != r.voice_played) {
+                        r.voice_played = p;
+                        r.voice_moved = now;
+                    }
+                    now < end || now - r.voice_moved < VOICE_STALL
+                }
+            },
         };
         self.ev(|| format!("IsPlaying->{}", u8::from(playing)));
         playing
