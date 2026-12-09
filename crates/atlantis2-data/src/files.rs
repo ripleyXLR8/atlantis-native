@@ -33,7 +33,8 @@
 //! discs' file names carry accents (`TR-D-tête araignée.tga`, which the
 //! spider's and the canoe's `.db` files name); GOG has them only without
 //! accents and under 8.3 names: a name not found is looked for with its
-//! accents folded, then as its ISO 9660 level-1 name ([`alias_of`]). The
+//! accents folded, then, if it has accents, as its ISO 9660 level-1 name
+//! ([`alias_of`]). The
 //! Italian *Atlantis Collection* has the same layout, with another launcher.
 
 use std::collections::HashMap;
@@ -212,12 +213,22 @@ pub fn iso_level1_name(name: &str) -> String {
 }
 
 /// The name in `entries` that stands for `name` when no entry matches it
-/// without regard to case: the same name with its accents folded, else
-/// its ISO 9660 level-1 form; `None` when neither is there.
+/// without regard to case: the same name with its accents folded, else,
+/// for a name with accents only, its ISO 9660 level-1 form; `None` when
+/// neither is there.
+///
+/// A plain name the folder does not hold stays missing, as for the
+/// original, which opens the name as written: the 8.3 copy of another
+/// file can carry its ISO form (`chine.wam`'s `1mA1024025.SPW`, on no
+/// disc, would be `1MA10240.SPW`, the copy of the broken
+/// `1ma1024025.err.SPW`).
 pub fn alias_of<'a>(name: &str, entries: &'a [String]) -> Option<&'a str> {
     let folded = fold_accents(name);
     if let Some(e) = entries.iter().find(|e| fold_accents(e) == folded) {
         return Some(e);
+    }
+    if name.is_ascii() {
+        return None;
     }
     let iso = iso_level1_name(name);
     entries
@@ -909,6 +920,30 @@ mod tests {
             Some(3)
         );
         assert_eq!(files.size(Folder::ThreeD, "pz_araig/none.tga"), None);
+    }
+
+    /// A plain name on no disc is not taken for the 8.3 copy of another
+    /// file: GOG's and the Collection's `SPW` folder holds `1MA10240.SPW`,
+    /// the copy of the broken `1ma1024025.err.SPW`, and `chine.wam` names
+    /// `1mA1024025.SPW`, which the original does not find.
+    #[test]
+    fn a_plain_name_has_no_iso_alias() {
+        let mut d = MemFiles::new();
+        for m in DISC_MARKERS {
+            d.insert(m, b"x".to_vec());
+        }
+        d.insert("datas_a2/spw/1ma1024025.err.SPW", b"err".to_vec());
+        d.insert("datas_a2/spw/1MA10240.SPW", b"err".to_vec());
+        d.insert("datas_a2/spw/1aa1509509.SPW", b"ok".to_vec());
+        let files = A2Files::new(
+            Arc::new(MemFiles::new()),
+            vec![("gog".to_string(), Arc::new(d) as Arc<dyn FileSource>)],
+        );
+        assert_eq!(files.read(Folder::Spw, "1mA1024025.SPW"), None);
+        assert_eq!(
+            files.read(Folder::Spw, "1AA1509509.spw").as_deref(),
+            Some(&b"ok"[..])
+        );
     }
 
     #[test]
