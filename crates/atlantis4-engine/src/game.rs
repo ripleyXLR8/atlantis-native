@@ -1095,6 +1095,14 @@ impl Engine for Game {
     /// after the sounds'.
     fn take_callbacks(&mut self) -> Vec<(String, Vec<Value>)> {
         let mut out = self.sound_callbacks();
+        if let Some(w) = self.warp.as_mut() {
+            out.extend(w.finished_at_play.drain(..).map(|name| {
+                (
+                    "OnAnimationFinished".to_string(),
+                    vec![Value::Str(name.into_bytes())],
+                )
+            }));
+        }
         out.extend(self.dialogs.take_callbacks());
         out.extend(self.gui_callbacks());
         out
