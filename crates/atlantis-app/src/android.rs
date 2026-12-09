@@ -716,7 +716,9 @@ fn find_game_in_tree(tree: &str) -> FoundInTree {
             {
                 other = Some((GameKind::Atlantis2, i, false));
             } else if has("datas")
-                && (has("game.exe") || has("atlantis3.exe"))
+                && atlantis3_data::exe::EXE_NAMES
+                    .iter()
+                    .any(|n| has(&n.to_ascii_lowercase()))
                 && atlantis3_data::A3Files::new(src.clone()).build().is_ok()
             {
                 other = Some((GameKind::Atlantis3, i, false));
