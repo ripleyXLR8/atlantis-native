@@ -63,6 +63,11 @@ pub use subtitles::{TextPrint, VoiceSlotState};
 /// A decoded sound: rate, channels, interleaved samples.
 type Decoded = (u32, u16, Arc<Vec<i16>>);
 
+/// A gap of the game's clock over which the 15 Hz tick's seconds
+/// accumulator drops the time instead of counting it (the float 10.0
+/// @ 0x0070049c, compared @ 0x0043e59b).
+const STALL_DROPPED: f64 = 10.0;
+
 /// How long no output may leave a dialog voice's channel in place past the
 /// voice's length before the line is taken as over (seconds).
 const VOICE_STALL: f64 = 0.25;
@@ -1874,6 +1879,23 @@ impl Game {
         }
         // The 15 Hz tick (@ 0x0043e550): the scripts' clocks.
         let mut ticked = false;
+        if now - self.tick_last > STALL_DROPPED {
+            // The scheduler runs a task at most once a pass, with the real
+            // time since its last run (atlantis3-gog-fr-3473408
+            // @ 0x004dd336..0x004dd3a5; atlantis4-cd-en-3022848 the same
+            // @ 0x004a8dc6..0x004a8e35): a stall over 10 s reaches the
+            // tick as one call, whose accumulator drops it (@ 0x0043e59b;
+            // @ 0x004414fb), so it adds nothing to `TIME1` / `TIME2`.
+            ticked = true;
+            let last = self.tick_last;
+            self.tick_last = now;
+            if let Some(s) = self.script.as_mut() {
+                s.tick(now, last);
+            }
+            self.ticks = self.ticks.wrapping_add(1);
+            self.anim_tick = true;
+            self.dialog_tick = true;
+        }
         while now - self.tick_last >= 1.0 / 15.0 {
             ticked = true;
             let last = self.tick_last;
