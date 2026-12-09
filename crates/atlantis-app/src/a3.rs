@@ -344,6 +344,9 @@ pub struct A3App {
     /// Set by the output when its device goes away (a headset unplugged):
     /// the default device is then opened again ([`A3App::output_lost`]).
     audio_lost: Arc<std::sync::atomic::AtomicBool>,
+    /// Android: when the app went to the background (its window gone, no
+    /// step); the time away is taken out of the game's clock on return.
+    suspended_at: Option<Instant>,
 }
 
 /// The default output device's stream pulling from the game's mix;
@@ -394,6 +397,7 @@ impl A3App {
             frame: None,
             _audio: stream,
             audio_lost,
+            suspended_at: None,
             shown,
             shift_until: None,
             to_library: false,
@@ -627,6 +631,24 @@ impl A3App {
         self._audio = open_output(&self.game, &self.audio_lost);
     }
 
+    /// The game held (Android: the app in the background): its clock stops
+    /// from now, as the first game's and Atlantis II's do.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    fn hold_clock(&mut self) {
+        self.suspended_at.get_or_insert_with(Instant::now);
+    }
+
+    /// The game back: the time held is not game time (no script tick, film
+    /// frame or dialog clock runs through it on the first step).
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    fn release_clock(&mut self) {
+        if let Some(t) = self.suspended_at.take() {
+            let now = Instant::now();
+            self.start += now.saturating_duration_since(t);
+            self.next_frame = now;
+        }
+    }
+
     /// Started from the game library: Shift until `shift_until` goes back
     /// to it.
     fn started_from_library(&mut self, shift_until: Option<Instant>) {
@@ -643,11 +665,15 @@ impl ApplicationHandler for A3App {
         self.frame = None;
         self.window = None;
         crate::android::pause_audio(&self._audio, true);
+        self.hold_clock();
     }
 
     fn resumed(&mut self, el: &ActiveEventLoop) {
         #[cfg(target_os = "android")]
-        crate::android::pause_audio(&self._audio, false);
+        {
+            crate::android::pause_audio(&self._audio, false);
+            self.release_clock();
+        }
         if self.window.is_some() {
             return;
         }
@@ -1239,6 +1265,31 @@ pub fn run_window_on(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Android's background (the window gone, `suspended`) holds the
+    /// game's clock: on return (`resumed`) the time away is not game time,
+    /// so the first step does not run every script tick, film frame and
+    /// dialog clock it missed at once.
+    #[test]
+    fn the_background_time_is_not_game_time() {
+        let Some(dir) = atlantis3_data::testing::install_dir() else {
+            return;
+        };
+        let base = std::env::temp_dir().join(format!("atlantis-a3-hold-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (game, _) = open_in(&dir, &base, false).unwrap();
+        let mut app = A3App::new(game, false, true);
+        let before = app.start.elapsed();
+        app.hold_clock();
+        std::thread::sleep(Duration::from_millis(200));
+        app.release_clock();
+        let after = app.start.elapsed();
+        assert!(
+            after < before + Duration::from_millis(100),
+            "{before:?} -> {after:?}"
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     /// The game opens from GOG.com's folder with the player's own folder
     /// for its saves and settings, and starts: the intro, then the start
