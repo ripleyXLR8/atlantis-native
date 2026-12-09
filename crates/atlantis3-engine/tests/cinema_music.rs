@@ -149,3 +149,26 @@ fn the_films_volume() {
     g.startup.config.global_volume = 99;
     assert!((g.test_cinema_gain() - 0.98948).abs() < 1e-5);
 }
+
+/// `MONDE=n` (@ 0x00449eab..0x00449ed8) stops both music slots at once
+/// (`Sound_Stop(0)` 0x00433d30) and clears the subtitle line (0x0040e330)
+/// before the world's banks: the new world is silent until a script
+/// starts its music, which then starts from its beginning.
+#[test]
+fn monde_stops_the_music_and_clears_the_subtitle() {
+    let Some(dir) = atlantis3_data::testing::install_dir() else {
+        return;
+    };
+    let mut g = Game::new(A3Files::open_dir(&dir).unwrap().0).unwrap();
+    g.run_command("(monde=3)");
+    g.run_command("(StartMusik=6)");
+    assert!(g.audio.is_playing(CHANNEL_MUSIC), "Muzik06");
+    g.test_text_op("sub", &[216, 1, 200, 255, 255], "");
+    assert!(g.test_subtitle().is_some());
+    g.run_command("(monde=4)");
+    assert!(
+        !g.audio.is_playing(CHANNEL_MUSIC),
+        "the music after monde=4"
+    );
+    assert!(g.test_subtitle().is_none(), "the subtitle after monde=4");
+}

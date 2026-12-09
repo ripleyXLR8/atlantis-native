@@ -5270,7 +5270,13 @@ impl Host for Game {
         self.stop_sound_2004_name(name);
     }
 
+    /// `MONDE=n` (@ 0x00449eab..0x00449ed8): both music slots stopped at
+    /// once (`Sound_Stop(0)` 0x00433d30; the last track's name 0x00759328
+    /// is kept) and the subtitle line cleared (0x0040e330), then the world's
+    /// banks and dialogs (0x0044bb30, 0x0040cb00, 0x0040b9c0).
     fn set_monde(&mut self, monde: i32) -> bool {
+        self.audio.stop(CHANNEL_MUSIC);
+        self.subtitle = None;
         // Kept here too: the script is out of `self` while it runs.
         self.world = monde;
         self.load_dialogs(monde);
