@@ -1197,7 +1197,6 @@ impl Script {
     /// no `table` library), `LUA_PATH` (@ 0x00405250) and the 39 C
     /// functions (@ 0x00404bfc..).
     pub fn new(engine: EngineRef) -> LuaResult<Self> {
-        let mut lua = Lua::new_empty();
         let shared = Rc::new(RefCell::new(Shared {
             engine,
             pending: None,
@@ -1206,6 +1205,48 @@ impl Script {
             saved_dbs: Vec::new(),
             holdrand: 1,
         }));
+        let (lua, tasks) = Self::open(&shared)?;
+        Ok(Self {
+            lua,
+            shared,
+            tasks,
+            next_task: 1.0,
+        })
+    }
+
+    /// The script manager's reset, its vtable 0x00655404 slot 0
+    /// (@ 0x00404a80), which the end of a game calls (@ 0x0042ffd0,
+    /// 0x00430012..0x0043001d): `lua_close` then a new state as at
+    /// start (@ 0x00454150: `lua_open`, the libraries,
+    /// `Atl_PrintStack`/`PrintVars`/`PrintMessage`), the C functions
+    /// (@ 0x00404be0) and `LUA_PATH` (@ 0x00405250). Every global the
+    /// scripts made is gone with the old state (`_LOADED` too, so the
+    /// next `atlantis.lua` loads every file again). MSVCRT's `rand`
+    /// state is the process's, not Lua's: kept. The tasks are the old
+    /// state's threads: the caller drops its runs first. The memory
+    /// bound and the collector's pace are Native's settings: kept.
+    pub fn reset(&mut self) -> LuaResult<()> {
+        let (lua, tasks) = Self::open(&self.shared)?;
+        let old = &self.lua.state().gc;
+        let (limit, pause, stepmul) = (
+            old.gc_state.alloc_limit,
+            old.gc_state.gc_pause,
+            old.gc_state.gc_stepmul,
+        );
+        self.lua = lua;
+        self.tasks = tasks;
+        self.next_task = 1.0;
+        let gc = &mut self.lua.state_mut().gc;
+        gc.set_alloc_limit(limit);
+        gc.gc_state.gc_pause = pause;
+        gc.gc_state.gc_stepmul = stepmul;
+        Ok(())
+    }
+
+    /// A Lua state as the program opens it (@ 0x00454060, 0x00404be0,
+    /// 0x00405250), its registry holding `shared`.
+    fn open(shared: &SharedRef) -> LuaResult<(Lua, GcRef<Table>)> {
+        let mut lua = Lua::new_empty();
         let tasks;
         {
             let state = lua.state_mut();
@@ -1284,12 +1325,7 @@ impl Script {
                 state.settable(Val::Table(state.global), key, f)?;
             }
         }
-        Ok(Self {
-            lua,
-            shared,
-            tasks,
-            next_task: 1.0,
-        })
+        Ok((lua, tasks))
     }
 
     fn engine(&self) -> EngineRef {

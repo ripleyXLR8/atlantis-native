@@ -1077,13 +1077,21 @@ impl Game {
 
     /// The game ended (@ 0x0042ffd0, its manager's part): the requests
     /// dropped, the states, +0x38, +0x3c and the flags +0x54, +0x55
-    /// cleared, the timers cleared (@ 0x004359d0). The scripts still
-    /// running are dropped with it (the original runs none from a menu).
+    /// cleared, the Lua state made anew (the script manager's reset,
+    /// 0x00430012..0x0043001d → @ 0x00404a80: [`Script::reset`]), the
+    /// timers cleared (@ 0x004359d0). The scripts still running are
+    /// dropped with it (the original runs none from a menu). A game
+    /// over's `Atl_Load` (state 2) comes through here: the globals a
+    /// script left (the hex's `C` and `H`, issue #12) do not outlive
+    /// the game that made them.
     pub fn end_game(&mut self) {
         self.queue.clear();
         self.state = 0;
         self.previous = 0;
         self.drop_runs();
+        if let Err(e) = self.script.reset() {
+            self.note(format!("CScriptManager reset: {e}"));
+        }
         self.transitions.clear();
         self.transition_scene = None;
         self.timers.clear();
