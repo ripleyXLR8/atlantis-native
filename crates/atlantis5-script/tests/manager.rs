@@ -587,6 +587,33 @@ fn ending_the_game_frees_the_runs_that_wait() {
     assert_eq!(g.script().task_count(), 0);
 }
 
+/// The end of a game makes the Lua state anew (@ 0x0042ffd0,
+/// 0x00430012..0x0043001d → the script manager's reset @ 0x00404a80):
+/// a global a script left is gone, `_LOADED` with it, the C functions
+/// and `LUA_PATH` are there again, MSVCRT's `rand` state is kept. Issue
+/// #12: the hex's global `C` outlived a lost game.
+#[test]
+fn ending_the_game_makes_the_lua_state_anew() {
+    let (mut g, _probe) = game(BASE);
+    g.new_game();
+    settle(&mut g, 5);
+    g.script().exec("LEFT = 0 math.random()").expect("exec");
+    let holdrand = g.script().lua_holdrand();
+    assert_eq!(g.script().global(b"UTIL"), Value::Num(1.0));
+    g.end_game();
+    assert_eq!(g.script().global(b"LEFT"), Value::Nil);
+    assert_eq!(g.script().global(b"UTIL"), Value::Nil);
+    assert_eq!(g.script().lua_holdrand(), holdrand);
+    g.script()
+        .exec(
+            "assert(type(Atl_Load) == \"function\") \
+             assert(type(require) == \"function\") \
+             assert(next(_LOADED) == nil) \
+             assert(LUA_PATH ~= nil)",
+        )
+        .expect("a state as at start");
+}
+
 #[test]
 fn a_handler_s_set_duration_applies_one_period_late() {
     let (mut g, probe) = game(BASE);

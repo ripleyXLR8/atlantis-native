@@ -85,9 +85,15 @@ fn run(play: &mut Play, body: &str) {
 
 /// A new game, then chapter `n` started (its film skipped).
 fn chapter(d: &std::path::Path, n: u32) -> Play {
+    chapter_saving(d, n, None)
+}
+
+/// [`chapter`] with its saves in `saves` (`Atl_Save`, `Atl_Load`).
+fn chapter_saving(d: &std::path::Path, n: u32, saves: Option<PathBuf>) -> Play {
     let src: Arc<dyn atlantis_data::FileSource> =
         Arc::new(Atlantis5Source::open(&d.join("datas")).expect("the extracted tree"));
     let mut play = Play::new(src, "french", None).expect("play");
+    play.set_save_dir(saves);
     if std::env::var_os("A5_GC_STRESS").is_some() {
         play.game.script().gc_pace(100, 1000);
     }
@@ -1395,46 +1401,105 @@ fn hex() {
     shot(&play, "a5-puzzle-hex.png");
 }
 
+/// The crystal put on the ark's console: the board lit.
+fn hex_start(play: &mut Play) {
+    run(play, "Atl_Hero_SetHandledItem(\"atlantean_cristal\")");
+    zone(play, "ark_crystal_place");
+    settle(play);
+}
+
+/// A click on the board's free square `name`, then frames until its
+/// script has ended or a menu is up.
+fn hex_click(play: &mut Play, name: &str) {
+    let id = play
+        .zones()
+        .into_iter()
+        .find(|z| z.1 == name.as_bytes())
+        .map(|z| z.0)
+        .unwrap_or_else(|| panic!("{name} free"));
+    assert!(play.aim_at_zone_named(id, name.as_bytes()));
+    play.click();
+    for _ in 0..300 {
+        frames(play, 1);
+        if play.game.state() != 4 || !play.game.busy() {
+            break;
+        }
+    }
+}
+
 #[test]
 fn hex_lost() {
     let Some(d) = dvd() else { return };
     let mut play = chapter(&d, 9);
     go(&mut play, "mesopotamie", 29);
-    run(&mut play, "Atl_Hero_SetHandledItem(\"atlantean_cristal\")");
-    zone(&mut play, "ark_crystal_place");
-    settle(&mut play);
-    // The player fills the top rows from the left, letting the computer
-    // join its sides: film me0016, the death panel (`_gameover_ark`).
+    hex_start(&mut play);
+    hex_lose(&mut play);
+}
+
+/// The player fills the top rows from the left, letting the computer
+/// join its sides: film me0016, the death panel (`_gameover_ark`).
+fn hex_lose(play: &mut Play) {
     'play: for y in 1..=7 {
         for x in 1..=7 {
             let name = format!("hex_pawn_{x}{y}");
-            let Some(id) = play
-                .zones()
-                .into_iter()
-                .find(|z| z.1 == name.as_bytes())
-                .map(|z| z.0)
-            else {
+            if !play.zones().iter().any(|z| z.1 == name.as_bytes()) {
                 continue;
-            };
-            assert!(play.aim_at_zone_named(id, name.as_bytes()));
-            play.click();
-            for _ in 0..300 {
-                frames(&mut play, 1);
-                if play.game.state() != 4 || !play.game.busy() {
-                    break;
-                }
             }
+            hex_click(play, &name);
             if play.game.state() == 3 {
                 break 'play;
             }
-            settle(&mut play);
+            settle(play);
         }
     }
-    frames(&mut play, 5);
+    frames(play, 5);
     assert_eq!(
         play.menus.current(),
         Some(atlantis3_engine::atlantis5_menu::DEATH),
         "the death panel"
+    );
+}
+
+/// Issue #12: after a lost game the death panel's `Atl_Load` (state 2)
+/// ends the game first (@ 0x0042ffd0), which makes the Lua state anew
+/// (@ 0x00404a80): `Atl_PuzzleHex_Check`'s globals `C` and `H` go with
+/// it. Kept, `C` stayed 0 and the retry's first square lost at once.
+#[test]
+fn hex_retried_after_a_loss() {
+    let Some(d) = dvd() else { return };
+    let saves = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("a5-hex-retry-saves");
+    let _ = std::fs::remove_dir_all(&saves);
+    std::fs::create_dir_all(&saves).expect("the save folder");
+    let mut play = chapter_saving(&d, 9, Some(saves.clone()));
+    go(&mut play, "mesopotamie", 29);
+    // Story: the checkpoint before the ark (view 26's `Atl_Save`).
+    run(&mut play, "Atl_Save()");
+    hex_start(&mut play);
+    hex_lose(&mut play);
+    assert_eq!(lua(&mut play, "C"), Value::Num(0.0), "the computer's line");
+    assert!(play.click_menu("button"));
+    settle(&mut play);
+    assert_eq!(play.stage().address(), Some((b"mesopotamie".to_vec(), 29)));
+    assert_eq!(lua(&mut play, "C"), Value::Nil, "a new Lua state");
+    assert_eq!(lua(&mut play, "H"), Value::Nil, "a new Lua state");
+    hex_start(&mut play);
+    hex_click(&mut play, "hex_pawn_44");
+    frames(&mut play, 5);
+    assert_eq!(play.game.state(), 4, "no game over");
+    assert_eq!(play.menus.current(), None);
+    // The player's pawn and the computer's answer.
+    assert_eq!(
+        int(&lua(
+            &mut play,
+            "(function() local n = 0 for y = 1, 7 do for x = 1, 7 do \
+             if atl.puzzle.hex.board_state[y][x] ~= 0 then n = n + 1 end end end \
+             return n end)()"
+        )),
+        2
+    );
+    assert_eq!(
+        lua(&mut play, "Atl_Object_GetState(\"atlantean_crystal\")"),
+        s("on_ark_console_off")
     );
 }
 
