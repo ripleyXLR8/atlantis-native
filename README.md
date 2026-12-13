@@ -664,7 +664,10 @@ On Linux, install the ALSA headers first (`libasound2-dev` or
   the voices cut before the end of their lines
   ([#10](https://github.com/ripleyXLR8/atlantis-native/issues/10)) and the
   purple pulley lost on loading a save
-  ([#11](https://github.com/ripleyXLR8/atlantis-native/issues/11)).
+  ([#11](https://github.com/ripleyXLR8/atlantis-native/issues/11)); then
+  The Secrets of Atlantis to its last puzzle, whose board could not be
+  played again after a loss
+  ([#12](https://github.com/ripleyXLR8/atlantis-native/issues/12)).
 
 ## Code signing policy
 
