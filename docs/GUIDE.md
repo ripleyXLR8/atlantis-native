@@ -94,7 +94,9 @@ August 1997), the French CD (May and August
 1997), the Spanish CD (August 1997), the Italian CD (July 1997), the Czech
 CD (Bohemia Interactive, 2000, and its GAME4U Speciál 2 re-issue, 2001;
 copied or as images), the Brazilian Portuguese CD (*Atlantis: A Lenda
-Perdida*, MSD Multimídia, 1997; copied or as images), the CD with Cryo's patch 1.01 (over the English, French, German, Dutch,
+Perdida*, MSD Multimídia, 1997; copied or as images), the Polish CD
+(*Atlantis: Zapomniane opowieści*, IPS Computer Group, November 1997;
+copied or as images), the CD with Cryo's patch 1.01 (over the English, French, German, Dutch,
 Swedish, Spanish or Italian CD), the GOG.com release in
 English, French, German, Spanish and Italian, the first game of the Italian
 *Atlantis Collection* DVD (2014; its installed folder), the Traditional
@@ -1740,7 +1742,8 @@ not kept, erase saves you no longer need.
   [Subtitles](TECHNICAL.md#subtitles)), as are the August 1997 French,
   German and US English CDs', the Spanish and Italian CDs' and the
   Czech CD's (its texts read in the Central European code page, as a
-  Czech Windows draws them) and the Brazilian CD's; the May 1997 English, French and
+  Czech Windows draws them), the Brazilian CD's and the Polish CD's (the
+  Central European code page too); the May 1997 English, French and
   German CDs' and the Dutch and Swedish CDs' are drawn with their own
   pixel font, as they did (the accents and umlauts included). The Chinese CDs' are drawn with the
   player's own MingLiU or SimSun when `mingliu.ttc` (Traditional) or

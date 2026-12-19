@@ -190,7 +190,7 @@ its executable's language:
 | `fix_load_order` | all | `Engine::player_checkpoints`, `ui::menus::original_load_order` | the LOAD list shows the player's checkpoints in ascending chapters, each once (the original copies the names `p<letter>*.gam` in the folder's FindFirstFile order, the first 0x80, then runs a swap pass whose two tests, strcmp and then the lengths, disagree on names of different lengths; with the fix off the port feeds the pass the NTFS listing order on every host, `ui::menus::ntfs_listing_order`, names sorted by their upper case, since a FAT volume's slot order depends on its history: `pa1` .. `pa6`, `pa9`, `pa11` are listed 1, 6, 5, 4, 3, 2, 9, 11); either way the same files are listed, a chapter-0 file left out |
 | `fix_hexagon_pieces` | the 1997, Chinese, DVD and Perfect Edition builds (`hexa_forces_402` false) | `puzzle::hexa`, `force_held_402` | the hexagon puzzle always shows its pieces, as the later builds do (those builds place them only when the player enters holding object 402 or with FLAGTEMP6 = 2) |
 | `fix_loadmusik` | May 1997 French (`music_load_all_or_nothing`) | `Engine::music_list_command` | LOADMUSIK copies its tracks one by one, as the other builds do, but still nothing below a current music volume of 5 (see [Game builds](#game-builds)) |
-| `fix_sharp_s` | (not the Czech and Brazilian CDs, whose 0xe1 is `á` with a glyph) a text the sprite fonts draw holds 0xe1 (`FixData::sharp_s`: the credits, the menus (`*MENU.TXT`, `ERRORn.TXT`, `WAIT.TXT`; not the developers' leftovers of the Japanese DVD's `SPRLIST`) but where the build draws bytes above 0xa8 as spaces, EPI.TXT but where the LOAD list is sprites, whose Chinese double-byte names hold 0xe1): of the known data, the German CD's and the German DVD's EPI.TXT | `ui::layout::spell_sharp_s`, `MenuRules::sharp_s_as_ss` | the `ß` of the LOAD list's names (byte 0xe1, which no sprite font has a glyph for: the original draws nothing and moves on 7 pixels) is drawn as two `s` ("verläßt" reads "verlässt"), in the rows and in the centred title, and so in every text drawn with the menu, player-name and credits fonts |
+| `fix_sharp_s` | (not the Czech, Brazilian and Polish CDs, whose 0xe1 is `á` with a glyph) a text the sprite fonts draw holds 0xe1 (`FixData::sharp_s`: the credits, the menus (`*MENU.TXT`, `ERRORn.TXT`, `WAIT.TXT`; not the developers' leftovers of the Japanese DVD's `SPRLIST`) but where the build draws bytes above 0xa8 as spaces, EPI.TXT but where the LOAD list is sprites, whose Chinese double-byte names hold 0xe1): of the known data, the German CD's and the German DVD's EPI.TXT | `ui::layout::spell_sharp_s`, `MenuRules::sharp_s_as_ss` | the `ß` of the LOAD list's names (byte 0xe1, which no sprite font has a glyph for: the original draws nothing and moves on 7 pixels) is drawn as two `s` ("verläßt" reads "verlässt"), in the rows and in the centred title, and so in every text drawn with the menu, player-name and credits fonts |
 | `fix_disc_revision` | some disc's copy of FONTMIN.SPR, FONTMIN2.SPR, CREDBLAN.SPR, CREDBLEU.SPR, or CREDITS.TXT with the builds that read it at each run, differs from disc 1's (`FixData::disc_revisions`): of the known data, the Dutch CD's and the May 1997 German CD's | `Engine::read_from_current_disc`, `load_fontmin_from_current_disc`, `load_credits_fonts` | the credits text, the credits fonts and the player-name fonts are disc 1's whatever the disc (the original reads them from the disc in the drive: the Dutch disc 2 holds an older revision, the German May discs 2 to 4 another credits font, see [Game builds](#game-builds)) |
 | `fix_menu_line_width` | Italian CD and DVD (`menu_positioned_byte_width` 16) | `MenuRules::positioned_byte_width` | a menu line at a fixed place answers over 22 pixels per byte, as in every other build, so the whole drawn word highlights and takes the click (the original's 16 pixels per byte stop short of it: the right end of `OK` and `Annulla`, see [Game builds](#game-builds)) |
 | `fix_chinese_rows` | Simplified Chinese (`CjkBreaker::Gb2312`) | `CjkSplit::row_fix` | the subtitle rows start and end between characters: the row after an ideographic space starts after the whole space, not on its second byte, and a punctuation mark is only taken where a character starts, not across two characters (see [Subtitles](#subtitles)) |
@@ -449,7 +449,7 @@ original's pixels, which the tests check).
 ### Subtitles
 
 The 2001, GOG.com, August 1997 French and German, the Spanish and
-Italian, and the Brazilian builds draw their subtitles with the system's Arial at 13 pixels, not smoothed. The port draws them with Liberation Sans,
+Italian, the Brazilian and the Polish builds draw their subtitles with the system's Arial at 13 pixels, not smoothed. The port draws them with Liberation Sans,
 which has Arial's metrics, at the same size, rasterised by `ab_glyph` and
 thresholded to one bit, so every platform draws the same pixels; the text
 bytes are read in the release's code page (`TextCodePage` in
@@ -560,7 +560,7 @@ the 2001 build's is given the text without them.
 
 ### Game builds
 
-The port knows twenty-four builds of `atlantis.exe` (`ExeBuild` in
+The port knows twenty-six builds of `atlantis.exe` (`ExeBuild` in
 `crates/atlantis-data/src/exe.rs`), found by their size and the PE
 header's timestamp (the 2001 build and the patch 1.01 build have the same
 size, as have the August 1997 French, German and US builds and the Spanish
@@ -891,6 +891,23 @@ original's, takes the bytes up to 0xa7, so `ã`, `ç` and the other
 letters above it are not taken; its 0xe1 is `á`, so the `ß` fix does not
 apply to it.
 
+The Polish CD (*Atlantis: Zapomniane opowieści*, IPS Computer Group, 4
+CDs, dubbed) has its own build, `atlantis-cd-pl-661504` (6 November
+1997, shown *CD, Polish (IPS Computer Group, November 1997 build)*): the
+1998 program's code line, which plays as the DVD column above but for
+its player list, the August 1997 builds' (the new-player row `Nowy
+gracz` is the label itself) over their 95-byte `players.atl`. Its texts
+are Windows-1250, drawn by GDI in Arial asked in DEFAULT_CHARSET
+(FUN_0041a850). It was read from disc images whose volumes are dated
+September 1999; their credits name IPS Computer Group for the Polish
+version. Its fonts have 224 glyphs, its executable 223 FONTMAX widths:
+from byte 0x99 on an entry is its own glyph's width or the next glyph's
+(0xe5's is neither), and eight Polish letters, `Ó Ż ą ć ę ś ź ż`, take
+the next glyph's (`ź` 2 pixels for a 17-pixel glyph); the port keeps it.
+Its tables and the code rules in `PL_CD` were read in its disassembly;
+no line was run under emulation. Its name entry, as the Brazilian one,
+takes the bytes up to 0xa7.
+
 In every build the player-name font (FONTMIN) has advances for 101
 glyphs, and the original reads those of the glyphs past them from the
 credits font's table that follows it; the port does the same with each
@@ -898,7 +915,7 @@ build's table (in the August 1997 French build a typed `£` advances 2 pixels,
 in the 2001 build 14). Likewise the menu font (FONTMAX) has 137 widths, and
 a byte past them reads the FONTMIN advances that follow; only the Czech
 CD's menus hold such bytes (the Brazilian CD's program has tables of its
-own, of 224 and 191 bytes).
+own, of 224 and 191 bytes, and the Polish CD's, of 223 and 191).
 
 The May 1997 French build is the English May 1997 build's code, compiled five
 days earlier against an older `cryo.dll`, with its own music copy rules.
@@ -5212,6 +5229,12 @@ its first dialog, a save and its load, every chapter the scripts reach
 entered as the chapter changes enter it), `ATLANTIS_SAVES_PTBR` a folder
 of checkpoints written by the original (`pa<N>.gam`; every chapter's
 resumed on the Brazilian CD from the player screen to its place),
+`ATLANTIS_DATA_PL` a folder of the Polish CD's images (its `.iso` files)
+or of its `atlantis.exe` and archives (`tests/pl_cd.rs`: the Windows-1250
+letters and the subtitle font's glyphs for them, the build's tables and
+menu fonts and widths, the edition and fixes, a new game with a name typed
+in Polish letters to its first dialog, a save and its load, every chapter
+the scripts reach),
 `ATLANTIS_DATA_NL1997` one of the Dutch retail CD,
 `ATLANTIS_DATA_SV1997` one of the Swedish retail CD,
 `ATLANTIS_DATA_ES1997` / `ATLANTIS_DATA_IT1997` ones of the Spanish /

@@ -127,7 +127,8 @@ pub struct Edition {
     /// the English August 1997 build Interplay distributed), "Bohemia
     /// Interactive" for the Czech CD (Cryo's 1.01 patch program over
     /// Bohemia's Czech archives), "MSD" for the Brazilian CD (MSD
-    /// Multimídia's, atlantis-cd-pt-692736); `None` for the others.
+    /// Multimídia's, atlantis-cd-pt-692736), "IPS Computer Group" for the
+    /// Polish CD (atlantis-cd-pl-661504); `None` for the others.
     pub market: Option<&'static str>,
 }
 
@@ -155,7 +156,8 @@ impl Game {
     /// '#': "New Player" (English), "NOUVEAU JOUEUR" (French), "NEUER
     /// SPIELER" (German), "Nieuwe speler" (Dutch), "Ny spelare" (Swedish),
     /// "Jugador nuevo" (Spanish), "Nuovo Giocatore" (Italian), "Novo
-    /// Jogador" (Brazilian Portuguese, the December 1997 build).
+    /// Jogador" (Brazilian Portuguese, the December 1997 build), "Nowy gracz"
+    /// (Polish, the November 1997 build).
     /// The 1.01 patch's executable is French ("#NOUVEAU JOUEUR") over
     /// whichever CD it was installed on: the language is its interface's.
     /// The Chinese builds keep the English row ("New Player", no '#'): their
@@ -173,7 +175,9 @@ impl Game {
             .unwrap_or(marker)
             .to_ascii_uppercase();
         let starts = |p: &[u8]| row.starts_with(p);
-        let language = if self.exe.build.text_code_page == TextCodePage::Windows1250 {
+        let language = if starts(b"NOWY") {
+            Some("Polish")
+        } else if self.exe.build.text_code_page == TextCodePage::Windows1250 {
             Some("Czech")
         } else if self.exe.build.text_code_page == TextCodePage::Windows950 {
             Some("Traditional Chinese")
@@ -220,6 +224,7 @@ impl Game {
                 "atlantis-cd-en-687104" => Some("US, Interplay"),
                 "atlantis-cd-cs-714240" => Some("Bohemia Interactive"),
                 "atlantis-cd-pt-692736" => Some("MSD"),
+                "atlantis-cd-pl-661504" => Some("IPS Computer Group"),
                 _ => None,
             },
         }

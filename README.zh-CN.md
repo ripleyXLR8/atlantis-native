@@ -101,7 +101,7 @@ GOG.com 出售的并不是 2004 年的原版程序，而是 2012 年基于 Tetra
 Atlantis Native **不含任何游戏数据**，请使用你自己的正版游戏（完整列表见[英文 README](README.md#you-need-the-game)）。
 
 - **《Atlantis: The Lost Tales》**：除了两款中文版，还支持英文、法文、德文、荷兰文、瑞典文、西班牙文、意大利文、
-  捷克文和巴西葡萄牙文光盘版、Cryo 1.01 补丁、Cryo 的 DVD-ROM（1998）、Perfect Edition、意大利文 *Atlantis Collection* DVD，
+  捷克文、巴西葡萄牙文和波兰文光盘版、Cryo 1.01 补丁、Cryo 的 DVD-ROM（1998）、Perfect Edition、意大利文 *Atlantis Collection* DVD，
   以及 [GOG.com](https://www.gog.com/) 版（英文、法文、德文、西班牙文、意大利文）。
 - **《Atlantis II》**：法文光盘版（1.00 版）、官方 1.01 补丁、北美 DreamCatcher 光盘版（*Beyond Atlantis*，2000）、德文光盘版（1999，亦见于 *Die Legende Atlantis I & II*）、西班牙文光盘版（1999，Friendware 发行）、瑞典文光盘版（1999，IQ Media Nordic 发行）、波兰文光盘版（1999）、捷克文光盘版（2000，Bohemia Interactive 发行，亦见于 2002 年的 *GAME4U Speciál 3*）、台湾英特卫发行的繁体中文 / 英文光盘版（《亞特蘭提斯2》，2000，繁体中文字幕与英文语音；字幕使用玩家放在游戏文件夹中的 `mingliu.ttc`，否则使用内置的 Noto Serif TC）、
   [GOG.com](https://www.gog.com/) 版（英文、法文、德文、西班牙文）和意大利文 *Atlantis Collection* DVD。

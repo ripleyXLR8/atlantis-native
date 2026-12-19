@@ -237,10 +237,12 @@ impl FontMinAdvances {
 /// The widths the menu walk advances the pen by and the label measure
 /// sums (`FUN_004206c8`), indexed by `byte - 0x20` with no bound: the
 /// build's FONTMAX table, then what follows it in the data segment (its
-/// FONTMIN advances). Every build but the Brazilian CD's holds
+/// FONTMIN advances). Every build but the Brazilian and Polish CDs' holds
 /// [`FONTMAX_WIDTHS`] and [`FONTMIN_ADVANCE`];
 /// atlantis-cd-pt-692736 its own 224 FONTMAX widths (0x004865df, the walk
-/// @ 0x0041f486, the measure @ 0x0041f8bd), one per glyph of its fonts.
+/// @ 0x0041f486, the measure @ 0x0041f8bd), one per glyph of its fonts;
+/// atlantis-cd-pl-661504 its own 223 (0x00486609, the walk @ 0x0041f440, the
+/// measure @ 0x0041f879), one less than its glyphs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FontMaxWidths([u8; 0x100 - 0x20]);
 
@@ -1121,7 +1123,7 @@ mod tests {
                     let is = |g: BugFix| if g == f { on } else { !on };
                     let r = MenuRules::of_build(b, &fixes);
                     let ctx = format!("{} {fixes:?}", b.name);
-                    // Not in the Brazilian CD, whose 0xe1 is `á` with a glyph.
+                    // Not in the Brazilian and Polish CDs, whose 0xe1 is `á` with a glyph.
                     let sharp_s =
                         is(BugFix::SharpS) && crate::enhancements::sharp_s_without_glyph(b);
                     assert_eq!(r.sharp_s_as_ss, sharp_s, "{ctx}");
@@ -1302,7 +1304,7 @@ mod tests {
     /// the table's 137 bytes, in the FONTMIN advances that follow it
     /// (FONTMIN's byte 56), as in the original; with the fix two 's'
     /// glyphs, and the centred line measured with them.
-    /// The FONTMAX widths every build but the Brazilian CD's reads: the
+    /// The FONTMAX widths every build but the Brazilian and Polish CDs' reads: the
     /// 137 widths, then the FONTMIN advances (`fontmax_width`); the
     /// Brazilian CD's, its own 224 (one per glyph of its fonts), and its
     /// FONTMIN advances (191) before the credits widths.

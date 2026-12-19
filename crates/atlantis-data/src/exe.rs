@@ -380,9 +380,9 @@ pub struct CinemaCaptions {
 /// and the Traditional and Simplified Chinese CDs' builds of July 1998 and
 /// March 1999 ([`ZH_TW`] and [`ZH_CN`]), the seven European builds of
 /// Cryo's 1998 DVD-ROM ([`DVD_EN`]..), the Perfect Edition's program
-/// ([`PE_2018`]) and the Brazilian CD's build of December 1997
-/// ([`PT_CD`]).
-pub const BUILDS: [ExeBuild; 25] = [
+/// ([`PE_2018`]), the Brazilian CD's build of December 1997 ([`PT_CD`])
+/// and the Polish CD's of November 1997 ([`PL_CD`]).
+pub const BUILDS: [ExeBuild; 26] = [
     ExeBuild {
         name: "atlantis-cd-en-714240",
         size: 714_240,
@@ -1336,6 +1336,7 @@ pub const BUILDS: [ExeBuild; 25] = [
     DVD_JA,
     PE_2018,
     PT_CD,
+    PL_CD,
 ];
 
 /// The Traditional Chinese 4-CD release's build (atlantis-cd-zh-tw-696832,
@@ -1821,6 +1822,111 @@ pub const PT_FONTMIN_ADVANCE: [u8; 191] = [
     2, 18, 20, 20, 20, 19, 19, 19,
 ];
 
+/// The Polish CD (IPS Computer Group, *Atlantis: Zapomniane opowiesci*, 4
+/// CDs, dubbed), its own build (atlantis-cd-pl-661504, 1997-11-06; MD5
+/// dcebb84875682c5d911a572b465c3b8f). It is close to [`PT_CD`], built a
+/// month later: the code cited there is here 8 or 9 bytes further on in
+/// WinMain and up to FUN_0041a850 (the CD scan FUN_0041a034 is FUN_0041a03c,
+/// the font FUN_0041a848 is FUN_0041a850), and about 0x44 bytes back in the
+/// menu code (the walk's width read 0x0041f486 is 0x0041f440, the measure's
+/// 0x0041f8bd is 0x0041f879). Unlike it, the names block is 85 bytes, with 5
+/// chapters and 5 letters (0x00418d32..0x00418d82), the 1997 95-byte
+/// `players.atl`. How many functions equal [`DVD_EN`]'s was not counted.
+///
+/// Its sections (virtual address, raw offset, raw size): BEGTEXT 0x00410000,
+/// 0x400, 0x70000; DGROUP 0x00480000, 0x70400, 0x2fc00; .bss 0x004b0000,
+/// none; .idata 0x00c20000, 0xa0000, 0x1200; .rsrc 0x00c40000, 0xa1200,
+/// 0x600. There is no .reloc section and no relocation directory; a table
+/// for the absolute addresses of its code and data would take some 44 KB.
+/// The file is smaller than [`DVD_EN`]'s, its code is not: it fills 0x6d80b
+/// bytes, where that build's section, 0x400 to `dgroup_raw`, has room for
+/// 0x6d200.
+///
+/// WinMain scans for a CD drive at start-up (FUN_0041a03c @ 0x00418a67:
+/// GetDriveTypeA from `a:` to `z:`, the message box and the end without
+/// one). The APC headers are read in FUN_004178a0, FUN_00417bec and
+/// FUN_00417cc0, the paths of UBB_VUE and CYCLO built in FUN_00420c4c,
+/// FUN_00420dfc and FUN_00422840; which of the other builds' readers they
+/// equal was not compared.
+///
+/// The player list is the 1997 one (rows counted up to the marker, WinMain @
+/// 0x00418d9d..0x00418dd8). The subtitles are drawn by GDI in Arial asked in
+/// DEFAULT_CHARSET (FUN_0041a850) over Windows-1250 texts. The FONTMAX
+/// widths (0x00486609, 223), the FONTMIN advances (0x004866e8, 191) and the
+/// credits widths (0x004867a7) sit back to back ([`ExeBuild::menu_widths`]).
+///
+/// The rules taken from [`DVD_EN`], read in this program: no comparison with
+/// 0x219 or 0x21a, nor with 0xa8 in the menu walk; SUBTITLES' cycle
+/// 0x0041ce1b..0x0041ce42, its flag 0x004860a8 left at the file's 0; the
+/// rows 14 px apart 0x0042ec84, their breaker FUN_0042ea9c; names 0x20..0xa7
+/// 0x0041d8bb; the LOAD knob 0x0041c9b6 and its clamp 0x0041ca94; the menu
+/// zones' 22 px 0x0041f100, 20 records 0x0041ed88; the per-section narrator
+/// lines 0x004257f1..0x004258a5, the voice after the image 0x00425935; one
+/// warp cursor step a frame 0x0041bf1e; LOADMUSIK / DELMUSIK without a
+/// first-value or volume test 0x00429b59, 0x00429bc0, each track tested
+/// FUN_0041e5b4; StartMusik of the open track re-arming the fade 0x00429cfd;
+/// the hexagon testing the object held 0x0043c842; the queen's 3 x 200 ticks
+/// 0x0043f289..0x0043f2a6; the rat's 5 ticks after each pass 0x00436045,
+/// T0023 restarted 0x00434ee3; off1's player 0x00427684; CREDITS.TXT read at
+/// start-up 0x00426094; `logorp.hnm`, `logogaga.hnm` and `logospik.hnm` held
+/// but never referenced.
+pub const PL_CD: ExeBuild = ExeBuild {
+    name: "atlantis-cd-pl-661504",
+    size: 661_504,
+    pe_timestamp: 0x3461_a368,
+    year: 1997,
+    month: Some("November"),
+    dgroup_raw: 0x7_0400,
+    // Reader 0x004190e2; the names in 0x004ab4bc...
+    sound_names_va: 0x0048_61dc,
+    // "Nowy gracz", no '#' (WinMain @ 0x00418db0).
+    new_player_va: 0x0048_656c,
+    // Readers 0x0042a0bf, 0x0042a37a.
+    inventory_va: 0x0048_68b0,
+    guest_va: 0x0048_6984,
+    // Readers 0x0041a4a6, 0x0041a5fc, 0x0041f8f3.
+    credit_widths_va: 0x0048_67a7,
+    marker_is_label: true,
+    players_1997: true,
+    players_names_block: 85,
+    path_check: None,
+    text_code_page: TextCodePage::Windows1250,
+    menu_widths: Some(MenuWidths {
+        fontmax: &PL_FONTMAX_WIDTHS,
+        fontmin: &PL_FONTMIN_ADVANCE,
+    }),
+    ..DVD_EN
+};
+
+/// atlantis-cd-pl-661504's FONTMAX widths (0x00486609, bytes 0x20..0xfe):
+/// FONTMAX.SPR's frame widths up to 0x98; from 0x99 on an entry is its own
+/// glyph's width or the next glyph's, as shipped (0xe5's, 10, is neither).
+/// Eight Polish letters take the next glyph's: `Ó Ż ą ć ę ś ź ż`.
+pub const PL_FONTMAX_WIDTHS: [u8; 223] = [
+    2, 10, 16, 2, 16, 2, 20, 8, 2, 2, 13, 2, 11, 2, 7, 14, 20, 9, 19, 19, 17, 16, 18, 16, 20, 18,
+    8, 2, 2, 2, 2, 18, 2, 21, 23, 21, 23, 19, 20, 22, 22, 10, 15, 20, 19, 28, 24, 28, 20, 27, 21,
+    19, 24, 23, 21, 28, 26, 22, 21, 2, 19, 2, 11, 2, 8, 18, 19, 17, 19, 18, 14, 19, 19, 10, 11, 18,
+    10, 23, 20, 20, 19, 19, 15, 15, 12, 20, 18, 23, 20, 19, 17, 2, 2, 2, 13, 2, 2, 2, 11, 2, 16, 2,
+    2, 2, 2, 2, 19, 2, 19, 23, 21, 21, 2, 2, 2, 2, 2, 2, 2, 2, 2, 15, 15, 15, 18, 17, 17, 2, 2, 2,
+    2, 27, 21, 21, 2, 2, 2, 19, 2, 2, 2, 2, 21, 12, 2, 2, 2, 21, 2, 2, 2, 2, 18, 15, 2, 2, 2, 2,
+    17, 21, 21, 21, 21, 21, 19, 21, 21, 21, 21, 19, 19, 19, 11, 11, 23, 28, 24, 24, 29, 28, 28, 28,
+    2, 21, 23, 23, 23, 23, 22, 24, 25, 15, 18, 18, 18, 18, 11, 10, 19, 17, 18, 19, 18, 18, 12, 11,
+    24, 19, 20, 20, 20, 20, 20, 20, 2, 15, 20, 20, 20, 20, 19, 12, 7,
+];
+
+/// atlantis-cd-pl-661504's FONTMIN advances (0x004866e8, bytes 0x20..0xde;
+/// the credits widths follow).
+pub const PL_FONTMIN_ADVANCE: [u8; 191] = [
+    15, 8, 13, 2, 13, 2, 17, 7, 2, 2, 11, 2, 9, 2, 6, 12, 17, 8, 16, 16, 14, 13, 15, 13, 16, 15, 6,
+    2, 2, 2, 2, 14, 2, 17, 19, 18, 19, 16, 16, 19, 18, 8, 12, 17, 16, 24, 20, 23, 17, 22, 17, 15,
+    19, 20, 17, 23, 22, 18, 17, 2, 16, 2, 10, 2, 6, 16, 16, 15, 15, 16, 12, 16, 17, 8, 9, 16, 7,
+    19, 16, 17, 16, 15, 13, 12, 10, 17, 15, 19, 17, 15, 14, 2, 2, 2, 11, 2, 2, 2, 9, 2, 13, 2, 2,
+    2, 2, 2, 16, 2, 16, 19, 18, 18, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 13, 2, 13, 15, 14, 14, 2, 2, 2,
+    20, 2, 18, 2, 2, 2, 2, 16, 2, 2, 2, 2, 18, 10, 2, 2, 15, 2, 2, 2, 2, 2, 16, 13, 2, 2, 2, 2, 14,
+    18, 18, 18, 18, 18, 16, 18, 18, 18, 17, 16, 16, 16, 10, 10, 19, 21, 20, 20, 23, 23, 23, 23, 2,
+    18, 20, 20, 20, 19, 19, 19,
+];
+
 /// The TimeDateStamp of a PE file's COFF header (at e_lfanew + 8, after the
 /// "PE\0\0" signature), `None` when the bytes are not a PE file.
 pub fn pe_timestamp(exe: &[u8]) -> Option<u32> {
@@ -2083,7 +2189,7 @@ mod tests {
 
     /// The Brazilian CD's build: the 1998 program's fields but its name,
     /// size, stamp and tables, the 1997 player list over the 114-byte file,
-    /// and its own menu width tables (the only build with them); the size
+    /// and its own menu width tables (as [`PL_CD`] only); the size
     /// of the Simplified Chinese build, another stamp.
     #[test]
     fn brazilian_cd_build() {
@@ -2131,8 +2237,53 @@ mod tests {
                 .filter(|b| b.menu_widths.is_some())
                 .map(|b| b.name)
                 .collect::<Vec<_>>(),
-            ["atlantis-cd-pt-692736"]
+            ["atlantis-cd-pt-692736", "atlantis-cd-pl-661504"]
         );
+    }
+
+    /// The Polish CD's build: the 1998 program's fields but its name, size,
+    /// stamp and tables, the 1997 player list over its 95-byte file, the
+    /// texts' code page and its own menu width tables. A field added to
+    /// [`PL_CD`], or one of [`DVD_EN`]'s it should not follow, shows here.
+    #[test]
+    fn polish_cd_build() {
+        let pl = fake_exe_of(&PL_CD);
+        assert_eq!(build_of(&pl).unwrap().name, "atlantis-cd-pl-661504");
+        let others = BUILDS.iter().filter(|b| b.name != PL_CD.name);
+        assert!(others
+            .clone()
+            .all(|b| b.size != PL_CD.size && b.pe_timestamp != PL_CD.pe_timestamp));
+        let as_dvd = ExeBuild {
+            name: DVD_EN.name,
+            size: DVD_EN.size,
+            pe_timestamp: DVD_EN.pe_timestamp,
+            year: DVD_EN.year,
+            month: DVD_EN.month,
+            dgroup_raw: DVD_EN.dgroup_raw,
+            sound_names_va: DVD_EN.sound_names_va,
+            new_player_va: DVD_EN.new_player_va,
+            inventory_va: DVD_EN.inventory_va,
+            guest_va: DVD_EN.guest_va,
+            credit_widths_va: DVD_EN.credit_widths_va,
+            marker_is_label: DVD_EN.marker_is_label,
+            players_1997: DVD_EN.players_1997,
+            players_names_block: DVD_EN.players_names_block,
+            path_check: DVD_EN.path_check,
+            text_code_page: DVD_EN.text_code_page,
+            menu_widths: DVD_EN.menu_widths,
+            ..PL_CD
+        };
+        assert_eq!(as_dvd, DVD_EN);
+        assert_eq!((PL_CD.year, PL_CD.month), (1997, Some("November")));
+        assert_eq!((PL_CD.players_1997, PL_CD.marker_is_label), (true, true));
+        assert_eq!(PL_CD.players_names_block, 85);
+        assert_eq!(PL_CD.text_code_page, TextCodePage::Windows1250);
+        let w = PL_CD.menu_widths.unwrap();
+        assert_eq!((w.fontmax.len(), w.fontmin.len()), (223, 191));
+        // The tables sit back to back: FONTMIN's after FONTMAX's 223 bytes,
+        // the credits widths after FONTMIN's 191.
+        assert_eq!(0x0048_6609 + w.fontmax.len() as u32, 0x0048_66e8);
+        assert_eq!(0x0048_66e8 + w.fontmin.len() as u32, PL_CD.credit_widths_va);
     }
 
     /// The Czech CD's entry: the patch build's fields but its name and code
