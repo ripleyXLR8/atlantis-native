@@ -677,6 +677,10 @@ On Linux, install the ALSA headers first (`libasound2-dev` or
   The Secrets of Atlantis to its last puzzle, whose board could not be
   played again after a loss
   ([#12](https://github.com/ripleyXLR8/atlantis-native/issues/12)).
+- [qoqosz](https://github.com/qoqosz), who added the Polish CD of
+  Atlantis: The Lost Tales, read in its own program, with the images of
+  his discs to check it
+  ([#13](https://github.com/ripleyXLR8/atlantis-native/pull/13)).
 
 ## Code signing policy
 
