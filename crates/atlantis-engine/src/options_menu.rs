@@ -1476,11 +1476,12 @@ mod tests {
         m.open();
         m.draw(&mut s, &font, HD);
         // The longest edition lines (the US retail CD's market, the
-        // Brazilian CD's language and month) fit the
-        // box's text width.
+        // Brazilian CD's language and month, the Polish CD's market) fit
+        // the box's text width.
         for longest in [
             "Game: CD, English (US, Interplay, August 1997 build)",
             "Game: CD, Brazilian Portuguese (MSD, December 1997 build)",
+            "Game: CD, Polish (IPS Computer Group, November 1997 build)",
         ] {
             assert!(font.width(longest.as_bytes()) <= BOX_W - 20, "{longest}");
         }

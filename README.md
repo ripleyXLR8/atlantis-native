@@ -306,6 +306,7 @@ edition has been played by many players yet: reports are welcome.
 | Spanish CD, Italian CD (1997) | 🟡 | subtitles of every dialog line, their letters, the Italian menus |
 | Czech CD (2000) | 🟡 | subtitles of every dialog line, Czech letters; a new game to its first dialog, a save and its load |
 | Brazilian CD (1997) | 🟡 | every chapter the scripts reach, chained and resumed from the original's checkpoints; the only known dump has damaged sectors on disc 2 (a few films, one panorama) |
+| Polish CD (1997) | 🟡 | a glyph for every letter of the dialog lines; a new game to its first dialog, a save and its load; every chapter the scripts reach, entered in turn |
 | CD with patch 1.01 | 🟡 | its program, its texts and fixes per language |
 | GOG.com | 🟢 | played to the end by the developer; its program's tables and fixes, the original's saves read |
 | *Atlantis Collection* (Italian DVD, 2014) | 🟡 | the patch's program and GOG.com's data, both covered; a new game to its first dialog |
@@ -374,6 +375,7 @@ Atlantis Native contains **no game data**. Bring your own copy:
 | CD, retail release (July 1997 build, 4 CDs) | Italian | the folder with `atlantis.exe` and `BIGCD1.BIG` … `BIGCD4.BIG` |
 | CD, Czech release (Bohemia Interactive, 2000; also GAME4U Speciál 2, 2001; 4 CDs; Cryo's 1999 patch 1.01 program) | Czech subtitles and menus, English voices | the folder with `atlantis.exe` and `BIGCD1.BIG` … `BIGCD4.BIG`, or the four disc images |
 | CD, Brazilian release (*Atlantis: A Lenda Perdida*, MSD Multimídia, 1997, 4 CDs; December 1997 build) | Brazilian Portuguese voices, subtitles and menus | the folder with `atlantis.exe` and `BIGCD1.BIG` … `BIGCD4.BIG`, or the four disc images |
+| CD, Polish release (*Atlantis: Zapomniane opowieści*, IPS Computer Group, 4 CDs; November 1997 build) | Polish voices, subtitles and menus | the folder with `atlantis.exe` and `BIGCD1.BIG` … `BIGCD4.BIG`, or the four disc images |
 | CD with Cryo's patch 1.01 (`AT1CDINT.EXE`, 1999 build) | English, French, German, Dutch, Swedish, Spanish or Italian CD (French interface) | the folder with the patched `atlantis.exe` and `BIGCD1.BIG` … `BIGCD4.BIG` |
 | [GOG.com](https://www.gog.com/) | English, French, German, Spanish, Italian | the installation folder |
 | *Atlantis Collection*, Italian DVD compilation (2014; shown as *CD, patch 1.01, Italian (1999 build)*, its program being Cryo's patch 1.01 with Italian strings) | Italian | the folder its installer creates for *Atlantis: Segreti di un Mondo Perduto* |
@@ -395,6 +397,11 @@ name entry, as the original's, takes letters up to `§` only, so a typed
 `ã` or `ç` is left out of the name. The only public dump known (Internet
 Archive) has unreadable sectors on disc 2; a few films and one panorama
 play damaged from it.
+The Polish CD has a program of its own too (November 1997); its texts are
+read in the Central European code page, and its menus draw the Polish
+letters at the program's own widths, which for eight of them (`Ó`, `Ż`,
+`ą`, `ć`, `ę`, `ś`, `ź`, `ż`) are, as in the original, those of the next
+glyph.
 The May 1997 German CD's program also answers four keys its developers
 left in (`T`, `R`, `F1`, `F3`: a panel of the engine's variables, and
 others); Atlantis Native does not reproduce them.
@@ -537,7 +544,7 @@ How to get the files from your CD or GOG.com: see
 ### Wanted editions
 
 Many boxed editions of the five games have never been seen by the
-project: the Polish and Japanese CDs of the first game, the European
+project: the Japanese CDs of the first game, the European
 DVD of *Atlantis II*, the European English CDs of *Atlantis III*, the French CD of
 *Atlantis Evolution*, the Russian edition of *The Secrets of Atlantis*
 and more. If you own one, its box and discs can help it play: see

@@ -317,12 +317,13 @@ pub struct FixData {
 }
 
 /// Whether a byte 0xe1 of the sprite fonts' texts is the `ß` no font has a
-/// glyph for ([`BugFix::SharpS`]): in every release but the Czech CD and
-/// the Brazilian CD, whose FONTMAX / FONTMIN / credits fonts hold a glyph
+/// glyph for ([`BugFix::SharpS`]): in every release but the Czech CD,
+/// the Brazilian CD and the Polish CD, whose FONTMAX / FONTMIN / credits fonts hold a glyph
 /// for each byte up to 0xff, 0xe1 the `á` they draw (the Czech EPI.TXT's
 /// "Za strážemi" in Windows-1250; the Brazilian EPI.TXT's "Palácio" and
 /// CREDITS.TXT's "Gráfico" in Windows-1252, its program with the width
-/// tables of those glyphs, `ExeBuild::menu_widths`).
+/// tables of those glyphs, `ExeBuild::menu_widths`; the Polish CD has both,
+/// its own tables and Windows-1250 texts).
 pub fn sharp_s_without_glyph(build: &ExeBuild) -> bool {
     build.text_code_page != atlantis_data::TextCodePage::Windows1250 && build.menu_widths.is_none()
 }
@@ -730,7 +731,7 @@ mod tests {
         assert!(!sharp_s_without_glyph(pt));
         assert!(BUILDS
             .iter()
-            .filter(|b| b.name != pt.name)
+            .filter(|b| b.name != pt.name && b.name != "atlantis-cd-pl-661504")
             .all(sharp_s_without_glyph));
         // The 1998 DVD's program (the hexagon not forced, as the 1997 and
         // the Chinese builds), its Italian menus and the Dutch and Swedish
