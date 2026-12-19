@@ -140,9 +140,12 @@ fn polish_letters_in_the_subtitles() {
 /// objects and 9 guests, the row `Nowy gracz` (no '#', also the label), and
 /// the menu width tables the port holds equal to the program's bytes (DGROUP
 /// at 0x00480000, raw 0x70400). FONTMAX has 224 frames and the table 223
-/// widths: they agree up to byte 152, and from byte 156 on each entry is its
-/// own frame's width or the next frame's (0xe5's is neither), so eight Polish
-/// letters advance by another width than their glyph's.
+/// widths. They agree up to byte 0x98. From 0x99 on an entry is its own
+/// glyph's width or the next glyph's: 0x99 and 0x9b, blank frames 2 pixels
+/// wide, have the 15 of `š` (0x9a) and `ś` (0x9c), between them `š` its own.
+/// One entry is neither: 0xe5 holds 10, where its glyph is 11 pixels wide and
+/// the next one, `ć`, 17; why is not known.
+/// Eight Polish letters take the next glyph's width.
 #[test]
 fn tables_of_this_build() {
     let Some(g) = game("tables_of_this_build") else {
@@ -189,7 +192,14 @@ fn tables_of_this_build() {
     let widths: Vec<u8> = fontmax.iter().map(|s| s.w as u8).collect();
     assert_eq!(widths.len(), 224);
     assert_eq!(widths[..0x99 - 0x20], PL_FONTMAX_WIDTHS[..0x99 - 0x20]);
-    for b in 0x9c..0xffusize {
+    assert_eq!(
+        [0x99, 0x9a, 0x9b, 0x9c].map(|b| widths[b - 0x20]),
+        [2, 15, 2, 15]
+    );
+    assert_eq!(PL_FONTMAX_WIDTHS[0x99 - 0x20..0x9c - 0x20], [15, 15, 15]);
+    assert_eq!([0xe5, 0xe6].map(|b| widths[b - 0x20]), [11, 17]);
+    assert_eq!(PL_FONTMAX_WIDTHS[0xe5 - 0x20], 10);
+    for b in 0x99..0xffusize {
         let (own, next) = (widths[b - 0x20], widths[b + 1 - 0x20]);
         let w = PL_FONTMAX_WIDTHS[b - 0x20];
         assert!(w == own || w == next || b == 0xe5, "{b:#x}");
@@ -203,7 +213,7 @@ fn tables_of_this_build() {
     ] {
         assert_eq!(frames(n).len(), count, "{n}");
     }
-    let mut other_width = String::new();
+    let mut next_width = String::new();
     for c in "ĄĆĘŁŃÓŚŹŻąćęłńóśźż".chars() {
         let b = (0x80..=0xffu8)
             .find(|&b| TextCodePage::Windows1250.char_of(b) == c)
@@ -211,10 +221,11 @@ fn tables_of_this_build() {
         let i = usize::from(b - 0x20);
         assert!(widths[i] > 2, "{c} has no glyph");
         if widths[i] != PL_FONTMAX_WIDTHS[i] {
-            other_width.push(c);
+            assert_eq!(PL_FONTMAX_WIDTHS[i], widths[i + 1], "{c}");
+            next_width.push(c);
         }
     }
-    assert_eq!(other_width, "ÓŻąćęśźż");
+    assert_eq!(next_width, "ÓŻąćęśźż");
 }
 
 /// The release as shown, and the fixes the options list for it: the

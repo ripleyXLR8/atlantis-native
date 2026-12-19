@@ -398,10 +398,12 @@ name entry, as the original's, takes letters up to `§` only, so a typed
 Archive) has unreadable sectors on disc 2; a few films and one panorama
 play damaged from it.
 The Polish CD has a program of its own too (November 1997); its texts are
-read in the Central European code page, and its menus draw the Polish
-letters at the program's own widths, which for eight of them (`Ó`, `Ż`,
-`ą`, `ć`, `ę`, `ś`, `ź`, `ż`) are, as in the original, those of the next
-glyph.
+read in the Central European code page. Its menus draw the Polish letters
+at the program's own widths; as in the original, eight of them (`Ó`, `Ż`,
+`ą`, `ć`, `ę`, `ś`, `ź`, `ż`) take the next glyph's width. Its name entry,
+as the original's, takes letters up to `§` only: `Ą`, `Ł`, `Ś`, `Ź`, `ś`
+and `ź` can be typed; `Ć`, `Ę`, `Ń`, `Ó`, `Ż`, `ą`, `ć`, `ę`, `ł`, `ń`,
+`ó` and `ż` are left out of the name.
 The May 1997 German CD's program also answers four keys its developers
 left in (`T`, `R`, `F1`, `F3`: a panel of the engine's variables, and
 others); Atlantis Native does not reproduce them.
@@ -544,7 +546,7 @@ How to get the files from your CD or GOG.com: see
 ### Wanted editions
 
 Many boxed editions of the five games have never been seen by the
-project: the Japanese CDs of the first game, the European
+project: the 1997 Polish pressing and the Japanese CDs of the first game, the European
 DVD of *Atlantis II*, the European English CDs of *Atlantis III*, the French CD of
 *Atlantis Evolution*, the Russian edition of *The Secrets of Atlantis*
 and more. If you own one, its box and discs can help it play: see

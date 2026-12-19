@@ -46,7 +46,7 @@ Perfect Edition and the Italian *Atlantis Collection* (2014). See
 
 | Priority | Title on the box | Country, publisher | Year | Medium | How to recognise it |
 |---|---|---|---|---|---|
-| 🟠 wanted | *Atlantis: The Lost Tales* (*Zapomniane opowieści*), Polish voices: box, barcode and ring codes | Poland, IPS Computer Group; re-issued by CD Projekt | 1997, later re-issues | 4 CD | Supported from discs mastered in September 1999 (`atlantis.exe` of 661,504 bytes); which pressing they are, and whether the 1997 one has the same program, is not known |
+| 🔴 **most wanted** | *Atlantis: The Lost Tales* (*Zapomniane opowieści*), Polish voices, original pressing | Poland, IPS Computer Group; re-issued by CD Projekt | 1997, later re-issues | 4 CD | Supported from disc images dated September 1999 (`atlantis.exe` of 661,504 bytes, MD5 `dcebb84875682c5d911a572b465c3b8f`), whose box and ring codes are not known; whether the 1997 pressing has the same program is not known |
 | 🔴 **most wanted** | *Atlantis* / *Atlantis The Lost Tales* (超時空叙事詩 アトランティス) | Japan, Spike | 1997 | 4 CD | Japanese subtitles, English voices; no dump is known |
 | 🟠 wanted | *Atlantis: The Lost Tales*, re-pressing | Europe, "Made in France by Cinram" | 2001 | 4 CD | Ring codes `ATLENPC-CD1B` … `CD4B`; Redump [18324](http://redump.org/disc/18324/)–18327 |
 | 🟠 wanted | *Atlantis: The Lost Tales*, keep case, manual on disc | Europe, Dice Multi Media | 2004 | 4 CD | DCG 902211; barcode 8711539022112 |

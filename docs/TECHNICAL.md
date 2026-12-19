@@ -898,14 +898,15 @@ CDs, dubbed) has its own build, `atlantis-cd-pl-661504` (6 November
 its player list, the August 1997 builds' (the new-player row `Nowy
 gracz` is the label itself) over their 95-byte `players.atl`. Its texts
 are Windows-1250, drawn by GDI in Arial asked in DEFAULT_CHARSET
-(FUN_0041a850). The discs read were mastered in September 1999; their
-credits name IPS Computer Group for the Polish version. Its fonts have
-224 glyphs, its executable 223 FONTMAX widths: from byte 156 on an entry
-is its own glyph's width or the next glyph's, so `Ó`, `Ż`, `ą`, `ć`,
-`ę`, `ś`, `ź` and `ż` advance by another letter's width (`ź` 2 pixels
-for a 17-pixel glyph); the port keeps it. Its tables and the code rules
-in `PL_CD` were read in its disassembly; no line was run under
-emulation.
+(FUN_0041a850). It was read from disc images whose volumes are dated
+September 1999; their credits name IPS Computer Group for the Polish
+version. Its fonts have 224 glyphs, its executable 223 FONTMAX widths:
+from byte 0x99 on an entry is its own glyph's width or the next glyph's
+(0xe5's is neither), and eight Polish letters, `Ó Ż ą ć ę ś ź ż`, take
+the next glyph's (`ź` 2 pixels for a 17-pixel glyph); the port keeps it.
+Its tables and the code rules in `PL_CD` were read in its disassembly;
+no line was run under emulation. Its name entry, as the Brazilian one,
+takes the bytes up to 0xa7.
 
 In every build the player-name font (FONTMIN) has advances for 101
 glyphs, and the original reads those of the glyphs past them from the
