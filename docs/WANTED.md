@@ -104,6 +104,7 @@ whether the Italian voices and films are the collection's.
 | Priority | Title on the box | Country, publisher | Year | Medium | How to recognise it |
 |---|---|---|---|---|---|
 | 🔴 **most wanted** | *Atlantis III: The New World* | Europe, Cryo | 2001 | 3 CD | AT3ENCD1 … 3; barcode 3554540163024; Redump [71007](http://redump.org/disc/71007/) |
+| 🔴 **most wanted** | *Atlantis III: Nowy Świat* | Poland, Cenega Poland (IM Group) | 2001 (14 December) | CD | Polish voices and subtitles; no dump is known. Sources: [Cenega's page (archive)](https://web.archive.org/web/20021129221220/http://www.cenega.pl:80/cgi-bin/showinfo.cgi?game_name=atlantis3), [dubbingpedia.pl](https://dubbingpedia.pl/wiki/Atlantis_III:_Nowy_%C5%9Bwiat) |
 | 🔴 **most wanted** | any DVD edition | — | — | DVD | The program knows a DVD with larger (1024-pixel) panoramas; which box holds it is not known. A disc with a file named `Atlantis1024.dvd` at its root is the one |
 | 🟠 wanted | *Atlantis III: Die neue Welt*, re-release | Germany | — | 1 DVD | Barcode 4019393958269; Redump [65418](http://redump.org/disc/65418/) |
 | 🟠 wanted | *Atlantis III: The New World*, version 1.11 | Europe, Dice | — | 3 CD | DCG 901660; barcode 8711539016609; Redump [70768](http://redump.org/disc/70768/) |
@@ -131,6 +132,7 @@ voices).
 | 🟠 wanted | *Atlantis Evolution*, Hits Collection | France | — | 4 CD | Barcode 5390102491123; Redump [22045](http://redump.org/disc/22045/)–22048. A player's install shows its program is the Italian *Atlantis Collection*'s, byte for byte (Atlantis Native names the edition from its French data); the discs themselves have not been seen |
 | 🟠 wanted | *Atlantis Evolution*, Italian | Italy | 2004 | 4 CD | Redump [113743](http://redump.org/disc/113743/)–113746. Its second disc would complete the Italian *Atlantis Collection*'s install, which lacks it, with the Italian edition's own files |
 | 🟠 wanted | *Atlantis Evolution*, Atari Real Value | Italy | — | 1 DVD | Barcode 8033064531045; Redump [71146](http://redump.org/disc/71146/) |
+| 🟠 wanted | *Atlantis Evolution*, Polish | Poland, IQ Publishing | 2010 (February) | — | Polish subtitles, English voices; [gry-online.pl](https://www.gry-online.pl/newsroom/premiery-gier-w-polsce-1-5-lutego/zfc462) |
 | 🟠 wanted | *Atlantis Evolution*, German, Spanish or other languages | — | 2004 | CD | Any box: their program has never been seen |
 
 ## The Secrets of Atlantis: The Sacred Legacy (2006)
@@ -151,7 +153,7 @@ Collection* DVD (2014; installed, its `The Secrets of Atlantis.exe` of
 | 🟠 wanted | *Das heilige Vermächtnis*, "Solid Games" | Germany, United Independent Entertainment | 2009 | DVD | Barcode 4020636110160 |
 | 🟠 wanted | *The Secrets of Atlantis*, Russian | Russia, Akella | — | 3 CD, or 1 DVD | Barcodes 4607057337606 (CD), 4607057337576 (DVD) |
 | 🟠 wanted | *The Secrets of Atlantis*, Czech | Czech Republic, Hypermax | 2007 | DVD | Barcode 8594037370455 |
-| ⚪ unconfirmed | *The Secrets of Atlantis*, Polish | Poland, IQ Publishing | 2007 | — | Not confirmed; barcode possibly 5907527094602 |
+| 🟠 wanted | *The Secrets of Atlantis*, Polish | Poland, IQ Publishing | 2007 (November) | DVD | Polish subtitles, English voices; barcode 5907527094602 (also seen in a box of "The Adventure Collection"); [review of 14 November 2007](https://technologie.onet.pl/gry/the-secrets-of-atlantis-the-sacred-legacy/kby1dsv) |
 
 The Mac and iOS versions are adaptations, not the PC game: Atlantis
 Native cannot use them.
