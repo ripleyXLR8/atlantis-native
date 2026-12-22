@@ -5189,6 +5189,10 @@ impl Host for Game {
         self.disable_warp_2004(disable);
     }
 
+    fn spr_plein_ecran_open_2004(&self) -> bool {
+        self.spr_plein_ecran.is_some()
+    }
+
     fn spr_plein_ecran_2004(&mut self, name: Option<&str>) {
         // A bank open is closed first (FUN_00436970 @ 0x00450617 /
         // 0x00450750), then `spr\<name>` opened (FUN_00436790: a missing

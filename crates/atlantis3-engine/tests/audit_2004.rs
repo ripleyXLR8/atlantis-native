@@ -327,6 +327,31 @@ fn the_loader_clears_followers_and_pitching() {
     assert!(!g.ship().on);
 }
 
+/// The place load FUN_00441a50 (`CHANGEWAM`, the loader, a new game's
+/// `changewam=cabine.wam`) closes the full-screen sprite's bank and sets
+/// `SPRPLEINECRAN` to 0 (atlantis4-cd-en-3022848 @ 0x00441d0c..0x00441d99):
+/// chapter 27's sack does not stay over a loaded game.
+#[test]
+fn the_place_load_closes_the_full_screen_sprite() {
+    let Some((mut g, _)) = cabin() else { return };
+    let name = g.quick_save_now(1);
+    let data = g.saved(&name).unwrap().to_vec();
+    let open = |g: &mut Game| {
+        g.run_command("(sprpleinecran=sac.spr)");
+        assert_eq!(g.spr_plein_ecran_2004(), Some("sac.spr"));
+    };
+    open(&mut g);
+    g.run_command("(changewam=cabine.wam)");
+    assert_eq!(g.spr_plein_ecran_2004(), None, "CHANGEWAM");
+    open(&mut g);
+    assert!(g.load_save_text(&name, data));
+    assert_eq!(g.spr_plein_ecran_2004(), None, "the loader");
+    open(&mut g);
+    assert!(g.new_game());
+    assert_eq!(g.spr_plein_ecran_2004(), None, "a new game");
+    assert_eq!(var(&g, "SPRPLEINECRAN"), 0);
+}
+
 /// A new game clears the hide table (0x006fcc18, its count 0x006ffc18
 /// := 0 @ 0x00457b16).
 #[test]

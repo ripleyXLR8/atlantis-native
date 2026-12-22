@@ -911,6 +911,7 @@ impl Script {
         self.wam = name.as_bytes().to_vec();
         self.current_view = None;
         if self.evolution_2004 {
+            self.place_loaded_2004(host);
             // atlantis4-cd-en-3022848 @ 0x0044ca69..0x0044cb33: the place
             // loaded (FUN_00441a50), the world only checked for the log
             // "Vous vous foutez de moi ? - Changewam" (0x0070d3f4, 1 from
@@ -939,6 +940,18 @@ impl Script {
         true
     }
 
+    /// The end of the 2004 place load FUN_00441a50 (atlantis4-cd-en-3022848
+    /// @ 0x00441d0c..0x00441d99), used by `CHANGEWAM`, the loader and a new
+    /// game's `changewam=cabine.wam`: with the full-screen sprite's bank
+    /// open (its name 0x0070c970 `!=` "", FUN_00449470), `SPRPLEINECRAN`
+    /// := 0, the bank closed (FUN_00436970) and its name emptied.
+    fn place_loaded_2004(&mut self, host: &mut dyn Host) {
+        if host.spr_plein_ecran_open_2004() {
+            self.set_var_a3("SPRPLEINECRAN", 0);
+            host.spr_plein_ecran_2004(None);
+        }
+    }
+
     /// The loader of a save (atlantis3-gog-fr-3473408 @ 0x0045b750), the
     /// script side, in its order: `(changecd=..)`, the place loaded
     /// (`AtlWam_Load` @ 0x0043eb00, without its commands), `(monde=..)`,
@@ -955,6 +968,7 @@ impl Script {
         }
         self.wam = d.wam.as_bytes().to_vec();
         self.current_view = None;
+        self.place_loaded_2004(host);
         self.run_command(host, format!("(monde={})", d.monde).as_bytes());
         let previous = self.chapter;
         self.flags.iter_mut().for_each(|f| *f = 0);
@@ -1052,6 +1066,7 @@ impl Script {
         }
         self.wam = d.wam.as_bytes().to_vec();
         self.current_view = None;
+        self.place_loaded_2004(host);
         self.run_command(host, format!("(monde={})", d.monde).as_bytes());
         self.previous_chapter = self.chapter;
         // @ 0x00461b57: the chapter (0x0070fbf8) := the file's, then
