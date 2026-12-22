@@ -185,6 +185,51 @@ fn credits_then_escape() {
     assert!(g.credits_escape());
 }
 
+/// The game's end credits (`CREDITS` = 1) end by themselves at the wrap
+/// to `PAGE0` (atlantis4-cd-en-3022848 FUN_0045c7f0 @ 0x0045c983..
+/// 0x0045ca6c): `CREDITS` 0, the start page, the waiting section goes on.
+/// A click before the first turn is not taken (@ 0x0042e2ea..0x0042e30c);
+/// with another value the credits loop.
+#[test]
+fn credits_end_at_the_wrap() {
+    let Some((mut g, mut t)) = cabin() else {
+        return;
+    };
+    let text = b"/INIT\r\n/FININIT\r\n\r\n/001\r\n/con(flag5=0)\r\n/set(credits=1)\r\n\
+                 /set(flag5=1)\r\n/000\r\n";
+    assert!(g.script_mut().unwrap().set_chapter_text(text));
+    g.ctrl_scenar_in();
+    assert!(g.credits().is_some(), "the credits page");
+    let pages = {
+        let c = g.credits().unwrap();
+        c.items
+            .iter()
+            .filter(|it| it.el.nomref.starts_with(b"PAGE"))
+            .count()
+    };
+    assert!(pages > 1, "{pages} pages");
+    // A click on the first page: ignored.
+    g.click();
+    g.step(t + 0.01);
+    t += 0.01;
+    assert_eq!(g.credits().unwrap().turns, 0, "no turn on a first click");
+    // Every page shown once, then the wrap ends the credits.
+    let mut secs = 0.0;
+    while g.credits().is_some() {
+        assert!(secs < pages as f64 * 3.2 + 1.0, "the credits never end");
+        run(&mut g, &mut t, 0.5);
+        secs += 0.5;
+    }
+    assert!(secs > (pages - 1) as f64 * 3.0, "{secs} s");
+    assert_eq!(var(&g, "CREDITS"), 0);
+    assert_eq!(g.menu_page().map(|p| p.0), Some(0), "the start page");
+    assert_eq!(flag(&g, 5), 1, "the section went on");
+    // Another value: the credits loop.
+    g.run_command("(credits=2)");
+    run(&mut g, &mut t, pages as f64 * 3.2 + 4.0);
+    assert!(g.credits().is_some(), "the credits loop");
+}
+
 /// `GOTOFRAMEPERSO=NAME,VAR` (@ 0x0044fd8c..0x0044fd9b): `atol` 0 and not
 /// `0`: the frame is the variable's value (chapi025 `ANIM_GARDE8`).
 #[test]
