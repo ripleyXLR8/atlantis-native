@@ -779,6 +779,18 @@ impl Game {
         self.with_script(|s, h| s.close_interrupt(h));
     }
 
+    /// The running dialog's voice streamed ahead every frame, whatever the
+    /// loop mode does: the original's line is one whole FMOD sample
+    /// (`FSOUND_Sample_Load` @ 0x0046def3, played on channel 7) that plays
+    /// to its end while the light pass FUN_00476320 is skipped (a turn,
+    /// the subject menu). The line's end is still tested only in
+    /// `Perform` ([`Voice::playing`]).
+    pub(crate) fn voice_frame_2004(&mut self) {
+        if let Some(v) = self.dialog2004.as_mut().and_then(|d| d.voice.as_mut()) {
+            v.sound.pump(&self.audio);
+        }
+    }
+
     /// One pass of loop mode 6 (@ 0x004a1570): `AtlDial_Continue`, closed
     /// when it returns 0.
     pub(crate) fn dialog_frame_2004(&mut self) {

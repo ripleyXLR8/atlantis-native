@@ -1920,6 +1920,7 @@ impl Game {
         if self.files.is_evolution_2004() {
             self.music_2004_frame(ticked);
             self.film_sound_frame();
+            self.voice_frame_2004();
         }
     }
 
