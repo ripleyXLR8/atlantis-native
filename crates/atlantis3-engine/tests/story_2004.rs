@@ -18,6 +18,14 @@
 //! a search over the same actions that, from the current state, looks
 //! breadth-first for the shortest action sequence that runs a script line
 //! never run before, and goes on from there.
+//!
+//! Past chapter 6 the story is checked from a player's saves written by
+//! the original (`ATLANTIS4_SAVES_2004=<folder of game1_N.sav>`, never
+//! committed): [`checkpoints_load`] loads each one, [`checkpoints_walk`]
+//! plays `golden/story2004/checkpoints.txt`, each segment from a save to
+//! the next chapter and the last one to the credits, their end and the
+//! epilogue film. The segments were found by [`checkpoints_explore`]
+//! (the same search from each save; a few written by hand).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
@@ -120,6 +128,13 @@ impl H {
             .script()
             .and_then(|s| s.var(name))
             .unwrap_or_else(|| panic!("{name}"))
+    }
+
+    /// The bag as the 2004 inventory shows it: every entry, in order (its
+    /// list has no world; `Game::inventory_items` is Atlantis III's, by
+    /// world).
+    fn bag(&self) -> Vec<atlantis2_engine::script::BagEntry> {
+        self.g.script().map(|s| s.bag.clone()).unwrap_or_default()
     }
 
     fn chapter(&self) -> i32 {
@@ -282,12 +297,23 @@ impl H {
         h
     }
 
-    /// The walk's actions played from a new game.
-    fn restore_main(dir: &std::path::Path, walk: &[String]) -> H {
+    /// A new game, or a save loaded, settled with the trace on.
+    fn start(dir: &std::path::Path, start: &Start) -> H {
         let mut h = H::new(dir);
-        assert!(h.g.new_game());
+        match start {
+            Start::NewGame => assert!(h.g.new_game()),
+            Start::Save(text) => {
+                assert!(h.g.load_save_text("game1_98.sav", text.clone()), "the load")
+            }
+        }
         h.trace_on();
         h.settle().unwrap();
+        h
+    }
+
+    /// The walk's actions played from the start.
+    fn restore_main(dir: &std::path::Path, start: &Start, walk: &[String]) -> H {
+        let mut h = H::start(dir, start);
         for l in walk {
             if l.starts_with('#') || l == "START" || l.trim().is_empty() {
                 continue;
@@ -410,7 +436,7 @@ impl H {
                 for _ in 0..10 {
                     self.frame();
                 }
-                let items = self.g.inventory_items();
+                let items = self.bag();
                 let j = items
                     .iter()
                     .position(|e| e.id == id)
@@ -455,7 +481,7 @@ impl H {
                 }
                 let lay = atlantis3_engine::inventory2004::Layout::for_width(self.g.width());
                 for id in ids {
-                    let items = self.g.inventory_items();
+                    let items = self.bag();
                     let j = items
                         .iter()
                         .position(|e| e.id == id)
@@ -643,7 +669,7 @@ fn candidates(h: &mut H, dir: &std::path::Path, cache: &mut HashMap<i32, Targets
         }
     }
     // Objects of the bag the chapter tests in the hand.
-    let bag: Vec<i32> = h.g.inventory_items().iter().map(|e| e.id).collect();
+    let bag: Vec<i32> = h.bag().iter().map(|e| e.id).collect();
     for id in bag {
         let n = h.name(defnames::OBJETS, id);
         if id != hand && t.hand.contains(&n) {
@@ -658,7 +684,7 @@ fn candidates(h: &mut H, dir: &std::path::Path, cache: &mut HashMap<i32, Targets
         let (Some(x), Some(y)) = (h.id(defnames::OBJETS, &a), h.id(defnames::OBJETS, &b)) else {
             continue;
         };
-        let ids: Vec<i32> = h.g.inventory_items().iter().map(|e| e.id).collect();
+        let ids: Vec<i32> = h.bag().iter().map(|e| e.id).collect();
         if ids.contains(&x) && ids.contains(&y) {
             out.push(format!("COMBINE {a} {b}"));
         }
@@ -871,22 +897,43 @@ fn state_key(h: &H) -> Vec<u8> {
     .into_bytes()
 }
 
+/// Where a search starts.
+#[derive(Clone)]
+enum Start {
+    NewGame,
+    /// A save loaded (the player's checkpoints).
+    Save(Vec<u8>),
+}
+
 /// The search (see the module's text). `STORY2004_OUT` = the walk written.
 #[test]
 #[ignore]
 fn explore() {
     let Some(dir) = cd() else { return };
     let out = std::env::var("STORY2004_OUT").unwrap_or_else(|_| "/dev/null".into());
+    let (walk, _) = search(&dir, &Start::NewGame, &|_: &H| false, &out);
+    std::fs::write(&out, walk.join("\n") + "\n").unwrap();
+}
+
+/// The search from `start` until `goal` holds (or the game's end: the
+/// credits); the walk (`START` and comment lines included) and whether
+/// the goal was reached. `STORY2004_TRIES` tries a milestone at most,
+/// `STORY2004_THREADS` threads, `STORY2004_RESUME` a walk replayed first.
+fn search(
+    dir: &std::path::Path,
+    start: &Start,
+    goal: &(dyn Fn(&H) -> bool + Sync),
+    out: &str,
+) -> (Vec<String>, bool) {
+    let dir = dir.to_path_buf();
     let max_tries: usize = std::env::var("STORY2004_TRIES")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(3000);
-    let mut h = H::new(&dir);
-    assert!(h.g.new_game());
-    h.trace_on();
-    h.settle().unwrap();
+    let mut h = H::start(&dir, start);
     let mut seen_lines: HashSet<(i32, usize)> = h.take_lines().into_iter().collect();
     let mut walk: Vec<String> = vec!["START".into()];
+    let mut reached = goal(&h);
     if let Ok(w) = std::env::var("STORY2004_RESUME") {
         // Replays a walk first (its actions), then searches on.
         let text = std::fs::read_to_string(w).unwrap();
@@ -928,6 +975,9 @@ fn explore() {
     let mut log = String::new();
     let started = std::time::Instant::now();
     'milestones: for _ in 0..5000 {
+        if reached {
+            break;
+        }
         // Best first from `cur`: (heuristic, cost, order).
         let mut q: std::collections::BinaryHeap<std::cmp::Reverse<(usize, usize, usize)>> =
             Default::default();
@@ -1017,8 +1067,17 @@ fn explore() {
                     let mut h1 = H::restore(dir, &nodes[*i].0);
                     let r = h1.act(a);
                     let lines = h1.take_lines();
-                    let end = (r.is_ok() && (h1.g.mode() == Mode::Menu || h1.var("CREDITS") != 0))
-                        .then(|| format!("mode {:?} events {:?}", h1.g.mode(), h1.events));
+                    let end = (r.is_ok()
+                        && (h1.g.mode() == Mode::Menu || h1.var("CREDITS") != 0 || goal(&h1)))
+                    .then(|| {
+                        format!(
+                            "chapter {} place {:?} mode {:?} events {:?}",
+                            h1.chapter(),
+                            h1.g.place(),
+                            h1.g.mode(),
+                            h1.events
+                        )
+                    });
                     let (key, snap2, hv) = if r.is_ok() && end.is_none() {
                         (state_key(&h1), h1.snapshot(), heuristic(&h1, secs, seen))
                     } else {
@@ -1056,6 +1115,7 @@ fn explore() {
                     walk.push(format!("# the end: {e}"));
                     walk.extend(p2.iter().cloned());
                     eprintln!("END reached: {p2:?}");
+                    reached = true;
                     break 'milestones;
                 }
                 if !new.is_empty() {
@@ -1075,7 +1135,7 @@ fn explore() {
                     let ok = failed.is_none() && main_lines.iter().any(|l| new.contains(l));
                     if !ok {
                         // Back to the committed state.
-                        m = H::restore_main(&dir, &walk);
+                        m = H::restore_main(&dir, start, &walk);
                         log.push_str(&format!(
                             "  diverged {p2:?}: {failed:?} (new {:?} not run)\n",
                             new
@@ -1102,8 +1162,11 @@ fn explore() {
                     eprintln!("{line}\n  {p2:?}");
                     walk.push(line);
                     walk.extend(p2.iter().cloned());
-                    std::fs::write(&out, walk.join("\n") + "\n").unwrap();
+                    std::fs::write(out, walk.join("\n") + "\n").unwrap();
                     cur = s2;
+                    if goal(&h) {
+                        reached = true;
+                    }
                     continue 'milestones;
                 }
                 if visited.insert(t.key) {
@@ -1124,10 +1187,13 @@ fn explore() {
         walk.push(format!("# STUCK after {expanded} tries"));
         break;
     }
-    for l in log.lines().take(200) {
-        walk.push(format!("# {l}"));
+    if !reached {
+        for l in log.lines().take(200) {
+            walk.push(format!("# {l}"));
+        }
     }
-    std::fs::write(&out, walk.join("\n") + "\n").unwrap();
+    std::fs::write(out, walk.join("\n") + "\n").unwrap();
+    (walk, reached)
 }
 
 /// The walk played in one run from a new game: every action accepted,
@@ -1184,4 +1250,302 @@ fn walk() {
     }
     eprintln!("{steps} actions, chapters {chapters:?}");
     assert!(steps > 0);
+}
+
+/// The player's saves (`ATLANTIS4_SAVES_2004`: a folder of `game1_N.sav`
+/// written by the original, never committed), in their order N.
+fn player_saves() -> Option<Vec<(u32, Vec<u8>)>> {
+    let Some(dir) = std::env::var_os("ATLANTIS4_SAVES_2004").map(PathBuf::from) else {
+        atlantis3_data::testing::missing("ATLANTIS4_SAVES_2004 not set");
+        return None;
+    };
+    let mut v: Vec<(u32, Vec<u8>)> = std::fs::read_dir(&dir)
+        .ok()?
+        .filter_map(|e| {
+            let name = e.ok()?.file_name().into_string().ok()?;
+            let n = name
+                .strip_prefix("game1_")?
+                .strip_suffix(".sav")?
+                .parse()
+                .ok()?;
+            Some((n, std::fs::read(dir.join(&name)).ok()?))
+        })
+        .collect();
+    v.sort_by_key(|(n, _)| *n);
+    Some(v)
+}
+
+/// A save's `key = value` field.
+fn save_field(text: &[u8], key: &str) -> Option<String> {
+    String::from_utf8_lossy(text).lines().find_map(|l| {
+        l.strip_prefix(&format!("{key} = "))
+            .map(|v| v.trim().to_string())
+    })
+}
+
+/// Every player save loaded by the loader (FUN_00460b50) and settled:
+/// the chapter, the place and the view of the file, no fatal error.
+#[test]
+fn checkpoints_load() {
+    let Some(dir) = cd() else { return };
+    let Some(saves) = player_saves() else { return };
+    let mut bad = Vec::new();
+    for (n, text) in &saves {
+        let mut h = H::new(&dir);
+        if !h.g.load_save_text("game1_1.sav", text.clone()) {
+            bad.push(format!("game1_{n}: the load failed"));
+            continue;
+        }
+        if let Err(e) = h.settle() {
+            bad.push(format!("game1_{n}: {e}"));
+        }
+        let chapter: i32 = save_field(text, "Chapitre").unwrap().parse().unwrap();
+        let wam = save_field(text, "Wam").unwrap();
+        let (w, v) = h.g.place();
+        eprintln!(
+            "game1_{n}: chapter {} (file {chapter}), {w} {v:?} (file {wam}), mode {:?}, events {:?}",
+            h.chapter(),
+            h.g.mode(),
+            h.events
+        );
+        if h.chapter() != chapter || !w.eq_ignore_ascii_case(&wam) {
+            bad.push(format!(
+                "game1_{n}: chapter {} at {w} {v:?}, the file's {chapter} at {wam}",
+                h.chapter()
+            ));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// The story's segments between the player's saves: from the last save
+/// of a chapter to the first save of the next chapter in the saves'
+/// order (the goal: that chapter), then from the last save to the
+/// credits (the goal: `CREDITS` set).
+fn checkpoint_segments(saves: &[(u32, Vec<u8>)]) -> Vec<(u32, Option<i32>)> {
+    let chapter = |t: &[u8]| -> i32 { save_field(t, "Chapitre").unwrap().parse().unwrap() };
+    let mut v = Vec::new();
+    for w in saves.windows(2) {
+        let (a, b) = (chapter(&w[0].1), chapter(&w[1].1));
+        if a != b {
+            v.push((w[0].0, Some(b)));
+        }
+    }
+    if let Some((n, _)) = saves.last() {
+        v.push((*n, None));
+    }
+    v
+}
+
+fn segment_goal(target: Option<i32>) -> impl Fn(&H) -> bool + Sync {
+    move |h: &H| match target {
+        Some(c) => h.chapter() == c,
+        None => h.var("CREDITS") != 0 || h.g.credits().is_some(),
+    }
+}
+
+/// A relaxed goal (`STORY2004_GOAL=leave`): the start's chapter left for
+/// any other (the hub chapters let the story go on in another order than
+/// the player's).
+fn leave_goal(saves: &[(u32, Vec<u8>)], from: u32) -> impl Fn(&H) -> bool + Sync {
+    let text = &saves.iter().find(|s| s.0 == from).unwrap().1;
+    let start: i32 = save_field(text, "Chapitre").unwrap().parse().unwrap();
+    move |h: &H| h.chapter() != start
+}
+
+/// The search run on each segment between the player's saves
+/// (`ATLANTIS4_SAVES_2004`); each segment's walk written to
+/// `STORY2004_OUT_DIR/seg_<save>.txt` (`STORY2004_SEGMENTS`: a comma list
+/// of the saves to start from, all by default).
+#[test]
+#[ignore]
+fn checkpoints_explore() {
+    let Some(dir) = cd() else { return };
+    let Some(saves) = player_saves() else { return };
+    let out = PathBuf::from(std::env::var("STORY2004_OUT_DIR").unwrap_or_else(|_| "/tmp".into()));
+    let only: Option<Vec<u32>> = std::env::var("STORY2004_SEGMENTS")
+        .ok()
+        .map(|v| v.split(',').filter_map(|n| n.trim().parse().ok()).collect());
+    let mut segments = checkpoint_segments(&saves);
+    if let Some(o) = &only {
+        // In the list's order.
+        segments = o
+            .iter()
+            .filter_map(|n| segments.iter().find(|s| s.0 == *n).copied())
+            .collect();
+    }
+    for (n, target) in segments {
+        let text = saves.iter().find(|(k, _)| *k == n).unwrap().1.clone();
+        let file = out.join(format!("seg_{n}.txt"));
+        let relaxed = std::env::var("STORY2004_GOAL").is_ok_and(|g| g == "leave");
+        let goal: Box<dyn Fn(&H) -> bool + Sync> = if relaxed && target.is_some() {
+            Box::new(leave_goal(&saves, n))
+        } else {
+            Box::new(segment_goal(target))
+        };
+        let started = std::time::Instant::now();
+        let (walk, reached) = search(&dir, &Start::Save(text), &*goal, file.to_str().unwrap());
+        eprintln!(
+            "SEGMENT game1_{n} -> {target:?}: reached {reached}, {} lines, {:.0} s",
+            walk.len(),
+            started.elapsed().as_secs_f64()
+        );
+    }
+}
+
+/// The segments' walks (`golden/story2004/checkpoints.txt`: `FROM <n>`
+/// loads the player's save `game1_<n>.sav`, then the actions; `EXPECT
+/// CHAPTER=n` or `EXPECT CREDITS`) played from the player's saves
+/// (`ATLANTIS4_SAVES_2004`): the story from chapter 1 to the credits.
+#[test]
+fn checkpoints_walk() {
+    let Some(dir) = cd() else { return };
+    let Some(saves) = player_saves() else { return };
+    let text = include_str!("golden/story2004/checkpoints.txt");
+    let mut h: Option<H> = None;
+    let mut from = 0;
+    let mut done = Vec::new();
+    for (k, line) in text.lines().enumerate() {
+        let line = line.trim();
+        let at = || format!("line {} (from game1_{from}): {line}", k + 1);
+        if line.is_empty() || line.starts_with('#') || line == "START" {
+            continue;
+        }
+        if let Some(n) = line.strip_prefix("FROM ") {
+            from = n.parse().unwrap();
+            let save = &saves
+                .iter()
+                .find(|(k, _)| *k == from)
+                .unwrap_or_else(|| panic!("no game1_{from}.sav"))
+                .1;
+            h = Some(H::start(&dir, &Start::Save(save.clone())));
+            continue;
+        }
+        let h = h.as_mut().expect("FROM first");
+        if line == "EXPECT CREDITS" {
+            assert!(segment_goal(None)(h), "{}", at());
+            done.push(format!("{from}->credits"));
+            // The credits end by themselves at the wrap to `PAGE0`
+            // (FUN_0045c7f0 @ 0x0045c9ba..0x0045ca6c): the start page, and
+            // the section that waited after `CREDITS=1` goes on with the
+            // epilogue film (`ZANAT_RELOADED`).
+            let mut secs = 0.0;
+            while h.g.credits().is_some() {
+                assert!(secs < 300.0, "{}: the credits never end", at());
+                h.frame();
+                secs += DT;
+            }
+            h.events.clear();
+            let mut films = Vec::new();
+            for _ in 0..2000 {
+                if let Some((name, _, _)) = h.g.film_2004() {
+                    if films.last() != Some(&name.to_string()) {
+                        films.push(name.to_string());
+                    }
+                    h.g.skip();
+                }
+                h.frame();
+                if h.g.film_2004().is_none() && !films.is_empty() {
+                    break;
+                }
+            }
+            eprintln!(
+                "credits: {secs:.1} s, then {films:?}, mode {:?}",
+                h.g.mode()
+            );
+            assert_eq!(h.var("CREDITS"), 0, "{}", at());
+            assert!(
+                films.iter().any(|f| f.eq_ignore_ascii_case("epilogue.bik")),
+                "{}: films after the credits {films:?}",
+                at()
+            );
+            continue;
+        }
+        if let Some(c) = line.strip_prefix("EXPECT CHAPTER=") {
+            assert_eq!(h.chapter(), c.parse::<i32>().unwrap(), "{}", at());
+            done.push(format!("{from}->{c}"));
+            continue;
+        }
+        h.act(line).unwrap_or_else(|e| panic!("{}: {e}", at()));
+    }
+    eprintln!("segments played: {done:?}");
+    assert!(!done.is_empty());
+}
+
+/// Debugging a segment: `STORY2004_FROM=<n>` loads `game1_<n>.sav`, plays
+/// the actions of `STORY2004_ACTIONS` (`;`-separated), then prints the
+/// state, the shown slots and the candidates.
+#[test]
+#[ignore]
+fn checkpoint_debug() {
+    let Some(dir) = cd() else { return };
+    let Some(saves) = player_saves() else { return };
+    let from: u32 = std::env::var("STORY2004_FROM").unwrap().parse().unwrap();
+    let save = saves.iter().find(|s| s.0 == from).unwrap().1.clone();
+    let mut h = H::start(&dir, &Start::Save(save));
+    for a in std::env::var("STORY2004_ACTIONS")
+        .unwrap_or_default()
+        .split(';')
+    {
+        let a = a.trim();
+        if a.is_empty() {
+            continue;
+        }
+        let r = h.act(a);
+        eprintln!(
+            "{a}: {r:?} chapter {} place {:?} mode {:?} events {:?}",
+            h.chapter(),
+            h.g.place(),
+            h.g.mode(),
+            h.events
+        );
+    }
+    for s in &h.g.slots().slots {
+        if s.shown {
+            let section = if s.kind == 1 {
+                defnames::PERSONNAGES
+            } else {
+                defnames::OBJETS
+            };
+            eprintln!(
+                "slot {} kind {} click {} mode {} frame {} {}",
+                s.name,
+                s.kind,
+                s.click,
+                s.mode,
+                s.frame,
+                h.name(section, s.id)
+            );
+        }
+    }
+    if let Ok(z) = std::env::var("STORY2004_ZONE") {
+        for p in &h.g.wam().places {
+            for v in &p.views {
+                for zz in &v.zones {
+                    if zz
+                        .name
+                        .as_deref()
+                        .is_some_and(|n| n.eq_ignore_ascii_case(&z))
+                    {
+                        eprintln!("zone {z}: view {} kind {}", v.id, zz.kind);
+                    }
+                }
+            }
+        }
+    }
+    let s = h.g.script().unwrap();
+    eprintln!(
+        "world {} bag {:?} shown {:?}",
+        s.a3.world,
+        s.bag
+            .iter()
+            .map(|e| (h.name(defnames::OBJETS, e.id), e.world, e.sprite))
+            .collect::<Vec<_>>(),
+        h.g.inventory_items()
+            .iter()
+            .map(|e| h.name(defnames::OBJETS, e.id))
+            .collect::<Vec<_>>()
+    );
+    let mut cache = HashMap::new();
+    eprintln!("candidates {:?}", candidates(&mut h, &dir, &mut cache));
 }
