@@ -459,6 +459,30 @@ fn a_new_game_from_the_start_page_has_no_followers() {
     assert!(g.followers_2004().is_empty());
 }
 
+/// A start page's new game clears the variables and the flags
+/// (@ 0x00457ae0..0x00457b51) before it goes back to the game
+/// (FUN_00456ad0 @ 0x00457b57, `Interp_CloseInterrupt(1)`): a section that
+/// waited when the player quit goes on on the cleared state, and what it
+/// writes stays in the new game.
+#[test]
+fn a_new_game_resumes_the_waiting_section_after_its_resets() {
+    let Some(mut g) = game() else { return };
+    let mut t = 0.0;
+    cabin_from_the_start_page(&mut g, &mut t);
+    let text = b"/INIT\r\n/FININIT\r\n\r\n/001\r\n/con(flag5=0)\r\n/set(flag7=3)\r\n\
+                 /set(waitforflag=1000)\r\n/set(flag6=1)\r\n/000\r\n";
+    assert!(g.script_mut().unwrap().set_chapter_text(text));
+    g.ctrl_scenar_in();
+    assert!(g.script().unwrap().resume_pending, "the section waits");
+    g.escape();
+    click_on(&mut g, &mut t, b"BT_QUIT");
+    assert_eq!(g.menu_page().map(|p| p.0), Some(PAGE_START));
+    click_on(&mut g, &mut t, b"BT_LOAD2");
+    let s = g.script().unwrap();
+    assert_eq!(s.flags[6], 1, "the tail's write kept");
+    assert_eq!(s.flags[7], 0, "the old game's flag cleared");
+}
+
 /// The 2004 click sound is played directly (FUN_00426e40 @ 0x004272f4..
 /// 0x004273e7), not through `RunOneCommand`: nothing is queued behind a
 /// section that waits while the menu is open (@ 0x00447a38), so the
