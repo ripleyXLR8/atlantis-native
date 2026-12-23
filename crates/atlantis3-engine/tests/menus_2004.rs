@@ -407,6 +407,58 @@ fn cabin_from_the_start_page(g: &mut Game, t: &mut f64) {
     assert_eq!(g.place(), ("cabine.wam", Some(1)));
 }
 
+/// The load page's save (atlantis4-cd-en-3022848 @ 0x0045924e..0x00459265)
+/// resets the flags, `GAMEOVER`, the bag and the dialog table before the
+/// loader FUN_00460b50, which runs the chapter's `/INIT` before it sets
+/// the file's flags: chapi019's `/con(flag107=0)` starts `chel.mls` even
+/// when the game left had flag 107 set.
+#[test]
+fn the_load_page_resets_the_flags_before_the_loader() {
+    let Some(mut g) = game() else { return };
+    let mut t = 0.0;
+    cabin_from_the_start_page(&mut g, &mut t);
+    // A save of chapter 19 at chel.wam view 1 (disc 3), flag 107 = 0.
+    let name = g.quick_save_now(1);
+    let text = String::from_utf8_lossy(g.saved(&name).unwrap()).into_owned();
+    let text = text
+        .replace("CurrentCD = 1\n", "CurrentCD = 3\n")
+        .replace("\nWam = cabine.wam\n", "\nWam = chel.wam\n")
+        .replace("\nChapitre = 1\n", "\nChapitre = 19\n");
+    assert!(text.contains("\nWam = chel.wam\n") && text.contains("\nChapitre = 19\n"));
+    g.insert_save("game1_1.sav", text.into_bytes());
+    // The game left: night (flag 107 = 1).
+    g.script_mut().unwrap().flags[107] = 1;
+    g.escape();
+    click_on(&mut g, &mut t, b"BT_LOAD");
+    frames(&mut g, &mut t, 3);
+    click_on(&mut g, &mut t, b"SAVE1");
+    frames(&mut g, &mut t, 2);
+    assert_eq!(g.place().0, "chel.wam");
+    let couche = g.music2004.slots[0].name.clone();
+    assert!(couche.ends_with("chel.mls"), "{couche}");
+    assert_eq!(g.script().unwrap().flags[107], 0);
+}
+
+/// A player of the start page (FUN_00457850 @ 0x004579d2..0x004579e6, the
+/// same in every player's branch) resets the flags, `GAMEOVER`, the bag,
+/// the dialog table and empties the followers' list (FUN_0043d710) before
+/// the load or the new game: Miranda does not follow into a new game.
+#[test]
+fn a_new_game_from_the_start_page_has_no_followers() {
+    let Some(mut g) = game() else { return };
+    let mut t = 0.0;
+    cabin_from_the_start_page(&mut g, &mut t);
+    g.run_command("(ADDSUIVEUR=MIRANDA)");
+    assert_eq!(g.followers_2004().len(), 1);
+    g.escape();
+    click_on(&mut g, &mut t, b"BT_QUIT");
+    assert_eq!(g.menu_page().map(|p| p.0), Some(PAGE_START));
+    // Player 2, no save: the new game at chapter 999.
+    click_on(&mut g, &mut t, b"BT_LOAD2");
+    assert_eq!(g.player(), 2);
+    assert!(g.followers_2004().is_empty());
+}
+
 /// The 2004 click sound is played directly (FUN_00426e40 @ 0x004272f4..
 /// 0x004273e7), not through `RunOneCommand`: nothing is queued behind a
 /// section that waits while the menu is open (@ 0x00447a38), so the
