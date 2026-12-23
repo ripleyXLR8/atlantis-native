@@ -276,6 +276,11 @@ pub struct Game {
     /// data (read at the first `DIAL`) and the player perso (`PLAYERNAME`,
     /// 0x006e6f40).
     dialog2004: Option<dialog2004::Dialog2004>,
+    /// The 2004 program's "a dialog runs" byte (atlantis4-cd-en-3022848
+    /// 0x006e6f58: := 1 by `AtlDial_Start` @ 0x00410219 after the first
+    /// line's `Perform`, := 0 by `AtlDial_Close` @ 0x00411273), any dialog
+    /// (light, voice-over or not).
+    dialog_on_2004: bool,
     dialogs2004: Option<atlantis3_data::evolution2004_dialog::Dialogs2004>,
     player_2004: String,
     film_percent: f32,
@@ -585,6 +590,7 @@ impl Game {
             view_no_turn_2004: false,
             spr_plein_ecran: None,
             dialog2004: None,
+            dialog_on_2004: false,
             dialogs2004: None,
             player_2004: atlantis3_data::evolution2004_dialog::DEFAULT_PLAYER.to_string(),
             // The data's 100.0 (0x006ac080).

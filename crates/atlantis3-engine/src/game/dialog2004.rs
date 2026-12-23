@@ -319,6 +319,8 @@ impl Game {
         self.perform_2004();
         // The music to (100 − %) % in 1 s (FUN_00430bf0 @ 0x0041020b).
         self.music2004.duck((100.0 - percent as f32) * 0.01, 1000);
+        // 0x006e6f58 := 1 (@ 0x00410219), whatever the dialog's kind.
+        self.dialog_on_2004 = true;
         if !light {
             // FUN_004a2620(6) @ 0x0041022f: the dialog's loop mode.
             self.mode = Mode::Dialog;
@@ -764,6 +766,8 @@ impl Game {
         let Some(run) = self.dialog2004.take() else {
             return;
         };
+        // 0x006e6f58 := 0 (@ 0x00411273).
+        self.dialog_on_2004 = false;
         if let Some(v) = run.voice {
             v.stop(&self.audio);
         }

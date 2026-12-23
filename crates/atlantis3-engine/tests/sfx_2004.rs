@@ -179,3 +179,35 @@ fn changecd_loads_the_disc_banks() {
     assert!(objects4.is_some() && subjects4.is_some());
     assert_ne!((objects4, subjects4), (objects, subjects));
 }
+
+/// While a 2004 dialog runs (0x006e6f58, set by `AtlDial_Start` for every
+/// dialog @ 0x00410219), each draw of a shown mode-1 slot stops its sounds
+/// (FUN_00439fc0 @ 0x0043a7ce..): the porthole's sound stops when a
+/// voice-over starts over the panorama.
+#[test]
+fn a_dialog_stops_the_place_animations_sounds() {
+    let Some((mut g, mut t)) = cabin() else {
+        return;
+    };
+    let a2 = g
+        .slots()
+        .slots
+        .iter()
+        .position(|s| s.name.eq_ignore_ascii_case("hua2001002"))
+        .expect("the opening");
+    let hua2 = format!("sfx\\{}.ogg", &g.slots().slots[a2].name[..4]);
+    let (id, kind) = (g.slots().slots[a2].id, g.slots().slots[a2].kind);
+    g.test_slots_mut().hide(id, kind, t);
+    g.test_slots_mut().show(id, kind, 2, t);
+    t += 0.01;
+    g.step(t);
+    assert_eq!(g.sfx_2004_state(&hua2), (true, true));
+    g.run_command("(dial=4,off)");
+    assert!(g.dialog_2004().is_some(), "the voice-over runs");
+    for _ in 0..3 {
+        t += 0.04;
+        g.step(t);
+    }
+    assert!(g.dialog_2004().is_some(), "the voice-over runs");
+    assert!(!g.sfx_2004_state(&hua2).1, "the porthole's sound stopped");
+}

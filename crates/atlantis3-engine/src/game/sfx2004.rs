@@ -322,7 +322,9 @@ impl Game {
     /// A slot that stays on frame 0 starts its sound again at each draw
     /// (the original's code; the step changes the frame by the clock).
     pub(crate) fn anim_sounds_2004(&mut self) {
-        let dialog = self.dialog_running();
+        // 0x006e6f58, read @ 0x0043a071 and @ 0x0043a7ce (not Atlantis III's
+        // dialog, which the 2004 program never runs).
+        let dialog = self.dialog_on_2004;
         let slots: Vec<(String, i32)> = self
             .slots
             .slots
