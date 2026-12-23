@@ -356,6 +356,9 @@ impl Game {
         for e in events {
             match e {
                 Event::Command(c) => self.run_command(&String::from_utf8_lossy(&c)),
+                Event::ClickSound2004(name) => {
+                    self.play_sound_2004_name(&String::from_utf8_lossy(&name))
+                }
                 Event::WriteCfg => self.write_cfg(),
                 Event::Exists(..) => {}
                 Event::Player(n) => {

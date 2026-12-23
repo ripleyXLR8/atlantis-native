@@ -396,3 +396,34 @@ fn the_options_toggle_the_subtitles_and_write_the_cfg() {
     let back = atlantis3_data::evolution2004_cfg::Config::parse(&cfg);
     assert_eq!(back.subtitle_on, !on);
 }
+
+/// The cabin after player 1's new game from the start page.
+fn cabin_from_the_start_page(g: &mut Game, t: &mut f64) {
+    to_start_page(g, t);
+    click_on(g, t, b"BT_LOAD1");
+    assert_eq!(g.film_2004().map(|f| f.0), Some("intro.bik"));
+    g.skip();
+    frames(g, t, 2);
+    assert_eq!(g.place(), ("cabine.wam", Some(1)));
+}
+
+/// The 2004 click sound is played directly (FUN_00426e40 @ 0x004272f4..
+/// 0x004273e7), not through `RunOneCommand`: nothing is queued behind a
+/// section that waits while the menu is open (@ 0x00447a38), so the
+/// in-game menu's `BT_BACK` (`Interp_CloseInterrupt(1)`) runs its tail.
+#[test]
+fn a_menu_click_does_not_replace_the_waiting_section() {
+    let Some(mut g) = game() else { return };
+    let mut t = 0.0;
+    cabin_from_the_start_page(&mut g, &mut t);
+    let text = b"/INIT\r\n/FININIT\r\n\r\n/001\r\n/con(flag5=0)\r\n\
+                 /set(waitforflag=1000)\r\n/set(flag6=1)\r\n/000\r\n";
+    assert!(g.script_mut().unwrap().set_chapter_text(text));
+    g.ctrl_scenar_in();
+    assert!(g.script().unwrap().resume_pending, "the section waits");
+    g.escape();
+    click_on(&mut g, &mut t, b"BT_BACK");
+    assert_eq!(g.mode(), Mode::Warp);
+    assert!(g.script().unwrap().a3.queue.is_empty());
+    assert_eq!(g.script().unwrap().flags[6], 1, "the tail ran");
+}
