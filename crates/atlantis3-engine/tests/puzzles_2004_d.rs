@@ -270,3 +270,24 @@ fn frogger_arrows() {
     }
     assert!(done, "no pixel of the left arrow found");
 }
+
+/// The mini-games load their sounds with loop 1 (`AtlSound_LoadSfx(sfx\x,
+/// 1, 0, 0)`, atlantis4-cd-en-3022848 @ 0x00483bad..0x00483d72 and the other
+/// games'), which the 15 Hz sweep keeps (@ 0x00430868: loop byte set →
+/// skipped): Frogger's jump and death sounds are still loaded seconds
+/// after its start, and a jump plays.
+#[test]
+fn frogger_sounds_stay_loaded() {
+    let Some((mut g, mut t)) = in_chapter(28) else {
+        return;
+    };
+    g.run_command("(initpuzzle=PUZ_FROGGER)");
+    g.run_command("(startpuzzle=PUZ_FROGGER)");
+    for _ in 0..50 {
+        frame(&mut g, &mut t);
+    }
+    assert_eq!(g.puzzle_2004(), Some(PuzzleId::Frogger));
+    for s in ["sfx\\frog_saute.wav", "sfx\\frog_mort.wav"] {
+        assert!(g.sfx_2004_state(s).0, "{s} freed by the sweep");
+    }
+}

@@ -312,7 +312,10 @@ impl Host for Cx<'_> {
     }
 
     fn sfx_load(&mut self, file: &str) {
-        self.g.load_sfx_2004(&format!("sfx\\{file}"), 0, false);
+        // `AtlSound_LoadSfx(sfx\\file, 1, 0, 0)` (@ 0x00476faf and the
+        // other mini-games' loads): loop 1, kept by the 15 Hz sweep.
+        self.g
+            .load_sfx_2004(&format!("sfx\\{file}"), true, 0, false);
     }
 
     fn sfx_play(&mut self, file: &str) {

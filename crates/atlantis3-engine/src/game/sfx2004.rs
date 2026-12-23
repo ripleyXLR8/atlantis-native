@@ -45,6 +45,9 @@ use crate::audio::{CHANNEL_SFX3D_2004, CHANNEL_SOUND, CHANNEL_VOICE, SFX3D_SLOTS
 struct Sample {
     /// +0x38: 0 or 1 the effects, 2 the voices.
     kind: i32,
+    /// +0x3c: the loop byte (`AtlSound_LoadSfx`'s 2nd argument): a sample
+    /// with it set is never freed by the 15 Hz sweep.
+    looped: bool,
     /// +0x44: the FSOUND sample (`None`: the load failed).
     pcm: Option<Decoded>,
     /// +0x4c: the 3D channel it last played on.
@@ -86,7 +89,7 @@ impl Game {
         let Some(path) = self.sons_path(text) else {
             return;
         };
-        self.load_sfx_2004(&path, 0, false);
+        self.load_sfx_2004(&path, false, 0, false);
         self.play_sfx_2004(&path);
     }
 
@@ -113,9 +116,17 @@ impl Game {
         Some(format!("sfx\\{}", String::from_utf8_lossy(file)))
     }
 
-    /// `AtlSound_LoadSfx(path, 0, kind, 3d)` (FUN_0042ef10): whether the
-    /// file was found.
-    pub(crate) fn load_sfx_2004(&mut self, path: &str, kind: i32, three_d: bool) -> bool {
+    /// `AtlSound_LoadSfx(path, loop, kind, 3d)` (FUN_0042ef10): whether the
+    /// file was found. `PLAYSOUND`, the click sounds and the place
+    /// animations pass loop 0 (@ 0x0044eac8, 0x00427351, 0x0043a28e,
+    /// 0x0043a594); the mini-games 1 (@ 0x00476faf .. 0x0049f485).
+    pub(crate) fn load_sfx_2004(
+        &mut self,
+        path: &str,
+        looped: bool,
+        kind: i32,
+        three_d: bool,
+    ) -> bool {
         self.tr(|| format!("sfx load {path} {kind} {}", u8::from(three_d)));
         if path.is_empty() {
             log::warn!("AtlSound_LoadSfx : Nom de fichier vide");
@@ -161,6 +172,7 @@ impl Game {
             path.to_string(),
             Sample {
                 kind,
+                looped,
                 pcm,
                 slot: None,
             },
@@ -341,7 +353,7 @@ impl Game {
             };
             let (path, three_d) = path;
             if !self.sfx_loaded_2004(&path) {
-                self.load_sfx_2004(&path, 1, three_d);
+                self.load_sfx_2004(&path, false, 1, three_d);
             } else if self.sfx_playing_2004(&path) {
                 self.stop_sfx_2004(&path);
                 self.sfx2004.anim.retain(|p| p != &path);
@@ -395,12 +407,19 @@ impl Game {
     /// each sample of the map whose loop byte (+0x3c) is 0, `IsPlaying`
     /// (FUN_0042ffd0, which frees an ended 3D sound's channel), and when
     /// it does not play `FSOUND_Sample_Free` and the node erased
-    /// (FUN_00434b40). Every sample Native loads has loop 0 (`PLAYSOUND`
-    /// and the place animations; the looping `AtlBruitages` files have no
-    /// data on the CD and are not ported).
+    /// (FUN_00434b40). Loop 0: `PLAYSOUND`, the click sounds and the place
+    /// animations; loop 1 (kept, @ 0x00430868..0x0043086c `test al,al;
+    /// jne`): the mini-games' sounds, loaded once at their start and
+    /// played later.
     pub(crate) fn sweep_sfx_2004(&mut self) {
         // The map's order (keys compared as strings).
-        let mut paths: Vec<String> = self.sfx2004.samples.keys().cloned().collect();
+        let mut paths: Vec<String> = self
+            .sfx2004
+            .samples
+            .iter()
+            .filter(|(_, s)| !s.looped)
+            .map(|(p, _)| p.clone())
+            .collect();
         paths.sort();
         for p in paths {
             if !self.sfx_playing_2004(&p) {
