@@ -1488,13 +1488,23 @@ fn checkpoints_walk() {
         h.act(line).unwrap_or_else(|e| panic!("{}: {e}", at()));
     }
     eprintln!("segments played: {done:?}");
-    // Every segment between the saves has its walk (41 on the player's
-    // saves: each chapter change in their order, and the credits).
-    assert_eq!(
-        done.len(),
-        checkpoint_segments(&saves).len(),
-        "segments without a walk"
-    );
+    // Every segment between the saves has its walk (each chapter change
+    // in their order, and the credits), but those that start before
+    // chapter 6: `walk` plays the story there from a new game.
+    let started: BTreeSet<u32> = done
+        .iter()
+        .map(|d| d.split("->").next().unwrap().parse().unwrap())
+        .collect();
+    let missing: Vec<u32> = checkpoint_segments(&saves)
+        .into_iter()
+        .map(|(n, _)| n)
+        .filter(|n| {
+            let text = &saves.iter().find(|s| s.0 == *n).unwrap().1;
+            let chapter: i32 = save_field(text, "Chapitre").unwrap().parse().unwrap();
+            chapter >= 6 && !started.contains(n)
+        })
+        .collect();
+    assert!(missing.is_empty(), "segments without a walk: {missing:?}");
 }
 
 /// Debugging a segment: `STORY2004_FROM=<n>` loads `game1_<n>.sav`, plays
