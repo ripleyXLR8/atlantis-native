@@ -165,7 +165,16 @@ struct VoiceLine {
     samples: Arc<Vec<i16>>,
     /// The scheduler time the voice started (@ 0x00661928).
     start: f64,
+    /// The mixer's last position seen for voice 1 and the clock it was
+    /// first seen at (the port's guard for a stalled output).
+    played: f64,
+    moved: f64,
 }
+
+/// How long a sound output may leave voice 1 where it is, past the voice's
+/// length, before the line is taken as over (seconds; the port's guard,
+/// as `VOICE_STALL` of the Evolution 2004 dialogs).
+const VOICE_STALL: f64 = 0.25;
 
 /// The kind of the current line, as the loop code reads it (@
 /// 0x004616f0); −1 none.
@@ -487,23 +496,30 @@ impl Dialog {
     }
 
     /// Whether the voice still plays at `clock`: DirectSound's status of
-    /// voice 1 (FUN_0047a9c0(1) @ 0x0046101b), so a line ends once the
-    /// mixer has played its voice out. When no sound output plays the mix
-    /// (the tests and headless runs; a window without a sound device plays
-    /// the mix into nothing), the voice lasts its
-    /// samples from its start on the clock; with one, the port's guard: a
-    /// voice the output has not played out a second after its length
-    /// (a stalled device) ends by the clock too.
-    fn voice_playing(&self, clock: f64, voices: &Voices) -> bool {
-        let Some(v) = self.voice.as_ref() else {
+    /// voice 1 (FUN_0047a9c0(1) @ 0x0046101b, then the next line
+    /// @ 0x00461029, no time test), so a line ends once the mixer has
+    /// played its voice out. When no sound output plays the mix (the tests
+    /// and headless runs; a window without a sound device plays the mix
+    /// into nothing), the voice lasts its samples from its start on the
+    /// clock. With one, the line lasts while the output moves voice 1 on;
+    /// the port's guard: past the voice's length, an output that has not
+    /// moved it for [`VOICE_STALL`] (a device gone) ends it by the clock.
+    fn voice_playing(&mut self, clock: f64, voices: &Voices) -> bool {
+        let Some(v) = self.voice.as_mut() else {
             return false;
         };
         let end = v.start + v.samples.len() as f64 / f64::from(VOICE_RATE);
-        if voices.output_attached() {
-            voices.is_playing(VOICE_DIALOG) && clock < end + 1.0
-        } else {
-            clock < end
+        if !voices.output_attached() {
+            return clock < end;
         }
+        let Some(pos) = voices.position(VOICE_DIALOG) else {
+            return false;
+        };
+        if pos != v.played {
+            v.played = pos;
+            v.moved = clock;
+        }
+        clock < end || clock - v.moved < VOICE_STALL
     }
 
     /// The line sequencer (@ 0x00460ba0). `false` past the last line.
@@ -618,7 +634,12 @@ impl Dialog {
                     (Some(t0), Some(now)) => ctx.clock + (now() - t0).max(0.0),
                     _ => ctx.clock,
                 };
-                self.voice = Some(VoiceLine { samples, start });
+                self.voice = Some(VoiceLine {
+                    samples,
+                    start,
+                    played: 0.0,
+                    moved: start,
+                });
             }
             Some(Err(e)) => log::warn!("{}: {e}", line.voice),
             None => log::info!("{}: no voice", line.voice),
