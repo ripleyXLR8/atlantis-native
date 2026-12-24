@@ -36,6 +36,10 @@ use crate::text::{FontId, Zone};
 /// @ 0x004577c3).
 const BOX_LEFT: f64 = 0.4;
 const BOX_BOTTOM: f64 = 0.8;
+/// *Atlantis Evolution*'s 2004 program: the text box's right edge, a
+/// fraction of the screen (the double @ 0x006994c0 = 0.6, read by
+/// FUN_0045cc20 @ 0x0045cd2e; atlantis4-cd-en-3022848).
+const BOX_RIGHT_2004: f64 = 0.6;
 /// A page's time (the double @ 0x007004f0, compared @ 0x0045746a: the
 /// page turns when the elapsed time is above it, strictly).
 const PAGE_TIME: f64 = 3.0;
@@ -107,6 +111,8 @@ pub struct Credits {
     /// := 0 by the start FUN_0045cc20, + 1 a turn @ 0x0045c983..0x0045c998,
     /// := 0 at a wrap with `CREDITS` ≠ 1 @ 0x0045ca79).
     pub turns: u32,
+    /// *Atlantis Evolution*'s 2004 program (its start FUN_0045cc20).
+    evolution_2004: bool,
 }
 
 impl Credits {
@@ -164,6 +170,7 @@ impl Credits {
             prints: Vec::new(),
             config: None,
             turns: 0,
+            evolution_2004: files.is_evolution_2004(),
         })
     }
 
@@ -186,11 +193,26 @@ impl Credits {
     }
 
     /// The start (@ 0x00457690) at the game's time `now`.
+    ///
+    /// *Atlantis Evolution*'s 2004 program (atlantis4-cd-en-3022848
+    /// FUN_0045cc20) is the same but for the text box (@ 0x0045cd0b..
+    /// 0x0045cd57): +0x80 and +0x84 := 0, +0x88 := `ftol`(W · 0.6)
+    /// (FUN_00411a10 = W, 0x00719de4), +0x8c := H (FUN_00411a20,
+    /// 0x00719de8): the texts in the screen's left 60 %, its whole height,
+    /// where Atlantis III puts them right of 0.4 W and above 0.8 H.
     fn start(&mut self, w: usize, h: usize, now: f64) {
         // Every element hidden, its font and its text box (@ 0x004576c4..
         // 0x004577e1; the font compare @ 0x00457724 is `!=`).
-        let left = (w as f64 * BOX_LEFT) as i32;
-        let bottom = (h as f64 * BOX_BOTTOM) as i32;
+        let text_box = if self.evolution_2004 {
+            [0, 0, (w as f64 * BOX_RIGHT_2004) as i32, h as i32]
+        } else {
+            [
+                0,
+                (w as f64 * BOX_LEFT) as i32,
+                w as i32,
+                (h as f64 * BOX_BOTTOM) as i32,
+            ]
+        };
         for it in &mut self.items {
             it.shown = false;
             it.el.font = if it.el.nomref != b"PAGE1" {
@@ -198,7 +220,7 @@ impl Credits {
             } else {
                 b"AtlFont_Titre".to_vec()
             };
-            it.text_box = [0, left, w as i32, bottom];
+            it.text_box = text_box;
         }
         // Slide 1 (@ 0x004577eb); `PAGE2`..`PAGE10`, `IMGFOND2`..
         // `IMGFOND10` hidden (already); `IMGFOND1` shown, its clock

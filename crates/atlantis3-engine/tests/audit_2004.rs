@@ -230,6 +230,37 @@ fn credits_end_at_the_wrap() {
     assert!(g.credits().is_some(), "the credits loop");
 }
 
+/// The credits' text box (atlantis4-cd-en-3022848 FUN_0045cc20
+/// @ 0x0045cd0b..0x0045cd57): top 0, left 0, right `ftol`(W · 0.6)
+/// (the double @ 0x006994c0), bottom H; Atlantis III's start
+/// (@ 0x0045778e, @ 0x004577c3) had left 0.4 W and bottom 0.8 H.
+#[test]
+fn credits_text_box() {
+    let Some((mut g, t)) = cabin() else {
+        return;
+    };
+    g.run_command("(credits=1)");
+    g.step(t + 0.04);
+    let (w, h) = (g.width() as i32, g.height() as i32);
+    let right = (f64::from(w) * 0.6) as i32;
+    let c = g.credits().expect("the credits page");
+    for it in &c.items {
+        assert_eq!(
+            it.text_box,
+            [0, 0, right, h],
+            "{}",
+            String::from_utf8_lossy(&it.el.nomref)
+        );
+    }
+    assert!(!c.prints.is_empty(), "PAGE0's text");
+    for p in &c.prints {
+        assert_eq!(
+            (p.zone.ml, p.zone.mr, p.zone.mt, p.zone.mb),
+            (0, w - right, 0, 0)
+        );
+    }
+}
+
 /// `GOTOFRAMEPERSO=NAME,VAR` (@ 0x0044fd8c..0x0044fd9b): `atol` 0 and not
 /// `0`: the frame is the variable's value (chapi025 `ANIM_GARDE8`).
 #[test]
