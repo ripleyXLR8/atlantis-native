@@ -852,6 +852,73 @@ fn a_missing_disc_opens_the_cd_page() {
     assert_eq!(polled % 101, 0, "polled every 101 ticks: {polled}");
 }
 
+/// Review 2026-12-23 #1: a load whose world's disc is in no drive waits
+/// for the CD page before its "init after load" (FUN_00479130 @ 0x00479184:
+/// FUN_004785a0 only with no disc change pending; else state 9 of the CD
+/// menu runs it, FUN_00478580 @ 0x00488dfe). A save in China (chapter 46,
+/// disc 3) loaded with discs 1 and 2: the saved view is entered at the
+/// saved angles once disc 3 is added, not before.
+#[test]
+fn a_load_waiting_for_a_disc_finishes_after_the_cd_page() {
+    let Some((dir, discs)) = dirs() else { return };
+    if !discs.join("CD3.iso").exists() {
+        atlantis2_data::testing::missing("CD3.iso not in ATLANTIS2_DISCS");
+        return;
+    }
+    let mut clock = 1000.0;
+    let mut pass = |e: &mut Engine| {
+        clock += PASS;
+        e.set_clock(clock);
+        match e.loop_type {
+            LoopType::Video => e.end_video(),
+            LoopType::Dialog => e.end_dialog(),
+            _ => {}
+        }
+        e.pass(None);
+    };
+    // The save: the turtle room, view 56, at 30 / -10 degrees.
+    let mut e = scripted(game().unwrap(), None);
+    for c in [
+        &b"(monde=3)"[..],
+        b"(changewam=salletortue.wam)",
+        b"(vue=56)",
+        b"(chapter=46)",
+    ] {
+        e.run_command(c);
+    }
+    for _ in 0..200 {
+        pass(&mut e);
+    }
+    assert_eq!(e.place(), ("salletortue.wam", 56));
+    e.enter_at(56, radians(30.0), radians(-10.0)).unwrap();
+    let saved = e.save_data();
+    drop(e);
+
+    let only = scratch("load-disc");
+    link_discs(&discs, &only, &[1, 2]);
+    let (files, _) = A2Files::open_dir(&dir, std::slice::from_ref(&only)).unwrap();
+    assert_eq!(files.disc_numbers(), vec![1, 2]);
+    let mut f = scripted(files, None);
+    let before = f.place().1;
+    f.load_data(&saved).unwrap();
+    pass(&mut f);
+    assert_eq!(f.loop_type, LoopType::Menu);
+    assert_eq!(f.menu().and_then(|m| m.kind()), Some(PageKind::Cd(3)));
+    // Nothing of the init after load yet: the old view is still current.
+    assert_eq!(f.place().1, before);
+    link_discs(&discs, &only, &[3]);
+    let added = f.ticks;
+    while f.loop_type == LoopType::Menu {
+        pass(&mut f);
+        assert!(f.ticks.wrapping_sub(added) <= 102);
+    }
+    assert_eq!(f.place(), ("salletortue.wam", 56));
+    assert_eq!(f.files().current_disc(), 3);
+    let (yaw, pitch) = f.angles_deg();
+    assert!((yaw - 30.0).abs() < 0.01, "{yaw}");
+    assert!((pitch + 10.0).abs() < 0.01, "{pitch}");
+}
+
 /// M15: on a click with the bag bar open, no sprite under the centre is
 /// recorded (FUN_0045b040 @ 0x0045b0cd): a click-kind 3 or 4 sprite sets
 /// neither `CLICOBJET` nor `CLICPERSO`.

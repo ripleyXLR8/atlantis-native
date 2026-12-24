@@ -353,6 +353,20 @@ impl Engine {
         Ok(())
     }
 
+    /// The CD page found the disc (state 9 of FUN_00486eb0
+    /// @ 0x00488df9..0x00488e1e): a load waiting for it finishes
+    /// (FUN_00478580), else the waiting section goes on (0x006d1699,
+    /// FUN_00483f90).
+    pub(super) fn after_disc_inserted(&mut self) {
+        if let Some(d) = self.after_load.take() {
+            if let Err(e) = self.init_after_load(&d) {
+                log::error!("load: {e}");
+            }
+        } else {
+            self.with_script(|s, h| s.disc_inserted(h));
+        }
+    }
+
     /// The puzzle reset FUN_0049bf70 as a load runs it, its eight calls in
     /// order: the grids' leaves (FUN_00492d60..: in the view of a grid the
     /// hand of marbles, their bank and sounds are dropped; their variables
@@ -466,9 +480,11 @@ impl Engine {
             .collect();
         self.bag = bag;
 
-        // FUN_00479130: `CHAPTER`, the chapter's script, no current view,
-        // the world (FUN_00484df0(MONDE, 0): the hand emptied, the banks,
-        // the texts and the disc, no section resumed).
+        // FUN_00479130: the flag @ 0x005dcf74 = 0 (no "init after load"
+        // waiting), `CHAPTER`, the chapter's script, no current view, the
+        // world (FUN_00484df0(MONDE, 0): the hand emptied, the banks, the
+        // texts and the disc, no section resumed).
+        self.after_load = None;
         let chapter = header.chapter;
         let loaded = self
             .with_script(|s, h| {
@@ -487,7 +503,32 @@ impl Engine {
             log::error!("load: scenar\\chapi{chapter:03}.con cannot be loaded");
             return Err(SaveError::Chapter(chapter));
         }
-        // FUN_004785a0: the saved angles are the next view entry's.
+        // With a disc change pending (FUN_0040e150 @ 0x00479184: the world's
+        // disc in no drive, the CD page asked for), "init after load" waits
+        // for the CD page: its state 9 runs it once the disc is in
+        // (FUN_00478580 @ 0x00488dfe, while 0x005dcf74 is still 0), in place
+        // of the waiting section's resume.
+        if self.disc_change_pending() {
+            log::info!("load: init after load waits for the disc");
+            self.after_load = Some(Box::new(d.clone()));
+            return match self.script_error() {
+                Some(e) => {
+                    log::error!("load: {e}");
+                    Err(SaveError::Chapter(chapter))
+                }
+                None => Ok(()),
+            };
+        }
+        self.init_after_load(d)
+    }
+
+    /// FUN_004785a0, "init after load": the saved angles, the place and
+    /// view entered, the music, the cursor frame, the dowsing rod, then
+    /// 0x005dcf74 = 1 and the `/INIT` of chapters 39, 46 and 83 again.
+    fn init_after_load(&mut self, d: &SaveData) -> Result<(), SaveError> {
+        let header = d.header();
+        let chapter = header.chapter;
+        // The saved angles are the next view entry's.
         self.arrival = (d.f32(entry::YAW), d.f32(entry::PITCH));
         let mut view = header.view;
         // In the spider web (FUN_0048f450 @ 0x0048f450..0x0048f494, MONDE

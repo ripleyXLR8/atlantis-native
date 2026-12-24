@@ -495,6 +495,9 @@ pub struct Engine {
     next_view: Option<u32>,
     /// The arrival angles (@ 0x005e2f30 / 0x005e2f34), radians.
     arrival: (f32, f32),
+    /// A load's "init after load" waiting for the CD page (the flag
+    /// @ 0x005dcf74 = 0 with a disc change pending): the save it restores.
+    after_load: Option<Box<atlantis2_data::save::SaveData>>,
     /// The zone under the centre (@ 0x006d85e0) as (view, index): the
     /// pointer stays on the old view's zone after a move until the next
     /// pick.
@@ -1024,6 +1027,7 @@ impl Engine {
             move_pending: false,
             next_view: None,
             arrival: (0.0, 0.0),
+            after_load: None,
             centre_zone: None,
             pick_view: None,
             sprite_hit: None,
