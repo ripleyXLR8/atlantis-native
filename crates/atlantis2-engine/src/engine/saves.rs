@@ -540,7 +540,10 @@ impl Engine {
             view = v;
         }
         // FUN_0040fc60(WAM, view): the place loaded, the view made current
-        // (`LASTVUE`, `VUE`) and entered at those angles.
+        // (`LASTVUE`, `VUE`) and entered at those angles. The view number
+        // that `vue=` copies into `ARRIVEEVUE` (@ 0x006cfb70) is kept: only
+        // `vue=` (@ 0x00482333) and the per-view reset (@ 0x00483cee) write
+        // it, and the load runs neither.
         let wam: String = header.wam.iter().map(|&c| char::from(c)).collect();
         self.turn = None;
         self.move_pending = false;
@@ -551,7 +554,6 @@ impl Engine {
             s.wam = header.wam.clone();
             h.load_wam(&wam);
             s.set_current_view(view);
-            s.view_number = view;
         });
         let (yaw, pitch) = self.arrival;
         self.vars.last_vue = 0;

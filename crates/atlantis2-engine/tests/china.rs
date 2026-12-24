@@ -1050,3 +1050,34 @@ fn a_save_in_china_loads() {
         .unwrap() as i32;
     assert!(f.bag_entries().iter().any(|b| b.id == turtle));
 }
+
+/// Review 2026-12-23 #2: a load does not change the view number that
+/// `vue=` copies into `ARRIVEEVUE` (atlantis2-cd-fr-2199552 @ 0x006cfb70,
+/// written only by `vue=` @ 0x00482333 and the per-view reset
+/// @ 0x00483cee, neither of which the load runs): the first scripted
+/// `vue=` after a load sees the view number from before the load.
+#[test]
+fn a_load_keeps_the_view_number_of_arriveevue() {
+    let Some(files) = game() else { return };
+    let mut e = in_china(files);
+    goto(&mut e, "salletortue.wam", 56, 46);
+    let saved = e.save_data();
+    let mut f = Engine::boot(
+        game().unwrap(),
+        Variant::default(),
+        Fpu::default(),
+        640,
+        480,
+    )
+    .unwrap();
+    f.start_new_game().unwrap();
+    f.end_video();
+    let before = f.script_state().unwrap().view_number;
+    assert_ne!(before, 56);
+    f.load_data(&saved).unwrap();
+    assert_eq!(f.place(), ("salletortue.wam", 56));
+    assert_eq!(f.script_state().unwrap().view_number, before);
+    f.run_command(b"(changewam=chine.wam)");
+    f.run_command(b"(vue=10)");
+    assert_eq!(var(&f, "ARRIVEEVUE"), before);
+}
