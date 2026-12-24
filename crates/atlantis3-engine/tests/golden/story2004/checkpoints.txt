@@ -197,6 +197,65 @@ FROM 12
 GO 99
 EXPECT CHAPTER=11
 
+FROM 13
+# by hand: the timed escape, chapi015 /001../013: the prisoner film at
+# view 2, the guards' subjects 6 s after view 3 (/005), a guard asked
+# (/006: flag64, 17 s before they leave), Lani asked about the guards
+# (/010: her film, Miranda arrives, /005 after 9 s), then any way out of
+# view 3 (/013: chapter 16)
+GO 2
+GO 3
+WAIT 8
+PERSO GARDIEN4
+SUBJECT GARDIENS
+PERSO LANI
+SUBJECT GARDIENS
+WAIT 12
+GO 4
+EXPECT CHAPTER=16
+
+FROM 21
+# by hand: the tree, chapi016 /014 (the key on the trunk), /011 (into
+# the tree: chapter 17); chapi017 /008, /009, /011, /015 (pulley 1 on
+# the slab, pulley 2 on the ring, the rope, the rope pulled), /005
+# (down the hole: chapter 18)
+HAND CLE_ARBRE
+ZONE ZONE_ARBRE
+GO 51
+HAND POULIE1
+OBJ DALLE_ARBRE
+HAND POULIE2
+ZONE ZONE_ANNEAU
+HAND CORDE_FORET
+OBJ DALLE_ARBRE
+OBJ CORDE_ARBRE
+GO 99
+EXPECT CHAPTER=18
+
+FROM 22
+# by hand: the ropes and stones, chapi018: a stone thrown (/001), the
+# monster turned to it at time1 > 4 (/023) and the throw allowed again at
+# time1 > 6 (/026): view 2 left between (/007), view 3 left before
+# time1 > 10 (/028); the hanger pulled up at view 5 (/010) and ridden
+# (/012), the travel film clicked between its frames 100 and 130 (/030,
+# /032: view 6), then out at view 10 (/009: chapter 19)
+GO 2
+OBJ TAS_CAILLOUX
+HAND TAS_CAILLOUX
+ZONE ZONE_JET1
+WAIT 5
+GO 3
+GO 4
+GO 5
+ZONE CORDE_RAPPEL1
+FILMCLICK 115
+OBJ CINTRE1_HAUT
+GO 7
+GO 8
+GO 10
+GO 98
+EXPECT CHAPTER=19
+
 FROM 23
 # chapter 19 place ("chel.wam", Some(1))
 GO 99
@@ -245,6 +304,21 @@ EXPECT CHAPTER=19
 FROM 27
 GO 18
 EXPECT CHAPTER=20
+
+FROM 31
+# by hand: the guard, chapi025 /034: the log taken at view 14 (a move
+# empties the hand, FUN_00450d80 @ 0x00450e4a), the guard knocked out;
+# back to 13 before time2 > 10 (/035, /039), then 12, 11, 17 (/033 needs
+# GARDE_ASSOME) and 18 (/040: chapter 26)
+GO 14
+HAND AERORONDINW16
+PERSO AEROGARDEW14
+GO 13
+GO 12
+GO 11
+GO 17
+GO 18
+EXPECT CHAPTER=26
 
 FROM 34
 # by hand: the crate carried to the depot zone

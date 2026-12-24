@@ -8,7 +8,8 @@
 //! sprite turned to and clicked), `SUBJECT <#SUJETS#>` (its cell of the
 //! open subject menu), `ZONE <name>` (a click zone of the view), `HAND
 //! <#OBJETS#>` (the object taken from the bag in the inventory, then the
-//! inventory closed), `WAIT <s>`. Films are skipped (Space), dialogs
+//! inventory closed), `WAIT <s>`, `FILMCLICK <n>` (the next film clicked at its frame n).
+//! Films are otherwise skipped (Space), dialogs
 //! clicked through (a light one runs to its voice's end), and each
 //! mini-game is ended by the variable its own win sets (the games
 //! themselves are tested against the original in `puzzles_2004*.rs`).
@@ -25,7 +26,9 @@
 //! plays `golden/story2004/checkpoints.txt`, each segment from a save to
 //! the next chapter and the last one to the credits, their end and the
 //! epilogue film. The segments were found by [`checkpoints_explore`]
-//! (the same search from each save; a few written by hand).
+//! (the same search from each save); eight were written by hand from the
+//! scripts (the timed escape, the tree, the ropes and stones, the guard
+//! among them).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
@@ -58,6 +61,10 @@ struct H {
     t: f64,
     /// Events of the last action (films, dialogs, puzzles, chapters).
     events: Vec<String>,
+    /// `FILMCLICK <n>`: the next film is clicked once its `FrameNum`
+    /// reaches n (the stop sets `NUMFRAMEVIDEO`, FUN_00402fb0), not
+    /// skipped at its start.
+    film_click: Option<u32>,
 }
 
 const DT: f64 = 0.04;
@@ -69,6 +76,7 @@ impl H {
             g,
             t: 0.0,
             events: Vec::new(),
+            film_click: None,
         }
     }
 
@@ -181,7 +189,15 @@ impl H {
                         if n <= 1 {
                             self.events.push(format!("film {name}"));
                         }
-                        self.g.skip();
+                        match self.film_click {
+                            Some(at) if n >= at => {
+                                self.events.push(format!("clicked at frame {n}"));
+                                self.film_click = None;
+                                self.g.click();
+                            }
+                            Some(_) => {}
+                            None => self.g.skip(),
+                        }
                     }
                     self.frame();
                     quiet = 0;
@@ -503,6 +519,9 @@ impl H {
                     self.g.close_inventory_now();
                     self.frame();
                 }
+            }
+            "FILMCLICK" => {
+                self.film_click = Some(w[1].parse().unwrap());
             }
             "WAIT" => {
                 let s: f64 = w[1].parse().unwrap();
@@ -1469,7 +1488,13 @@ fn checkpoints_walk() {
         h.act(line).unwrap_or_else(|e| panic!("{}: {e}", at()));
     }
     eprintln!("segments played: {done:?}");
-    assert!(!done.is_empty());
+    // Every segment between the saves has its walk (41 on the player's
+    // saves: each chapter change in their order, and the credits).
+    assert_eq!(
+        done.len(),
+        checkpoint_segments(&saves).len(),
+        "segments without a walk"
+    );
 }
 
 /// Debugging a segment: `STORY2004_FROM=<n>` loads `game1_<n>.sav`, plays
@@ -1492,12 +1517,19 @@ fn checkpoint_debug() {
             continue;
         }
         let r = h.act(a);
+        let vars: Vec<String> = std::env::var("STORY2004_VARS")
+            .unwrap_or_default()
+            .split(',')
+            .filter(|v| !v.is_empty())
+            .map(|v| format!("{v}={}", h.var(v)))
+            .collect();
         eprintln!(
-            "{a}: {r:?} chapter {} place {:?} mode {:?} events {:?}",
+            "{a}: {r:?} chapter {} place {:?} mode {:?} events {:?} t {:.2} {vars:?}",
             h.chapter(),
             h.g.place(),
             h.g.mode(),
-            h.events
+            h.events,
+            h.t
         );
     }
     for s in &h.g.slots().slots {
@@ -1516,6 +1548,18 @@ fn checkpoint_debug() {
                 s.frame,
                 h.name(section, s.id)
             );
+        }
+    }
+    if std::env::var_os("STORY2004_DUMP_WAM").is_some() {
+        for p in &h.g.wam().places {
+            for v in &p.views {
+                let zones: Vec<String> = v
+                    .zones
+                    .iter()
+                    .map(|z| format!("{:?}/{}/{}", z.name, z.kind, z.value))
+                    .collect();
+                eprintln!("view {}: {zones:?}", v.id);
+            }
         }
     }
     if let Ok(z) = std::env::var("STORY2004_ZONE") {
