@@ -191,6 +191,10 @@ pub struct TickContext<'a> {
     pub clock: f64,
     /// The screen's size (the field of view's projection).
     pub screen: (u32, u32),
+    /// A real-time clock (seconds, any origin) to measure the time the
+    /// tick has taken so far; `None` (the tests): no time passes within a
+    /// tick.
+    pub now: Option<&'a dyn Fn() -> f64>,
 }
 
 /// What the dialog frame needs of the game.
@@ -504,6 +508,7 @@ impl Dialog {
 
     /// The line sequencer (@ 0x00460ba0). `false` past the last line.
     fn sequencer(&mut self, ctx: &mut TickContext) -> bool {
+        let tick_start = ctx.now.map(|now| now());
         self.fpu = ctx.camera.fpu;
         if self.kind() == 3 {
             self.cinema_ticks += 1;
@@ -605,10 +610,15 @@ impl Dialog {
                     ),
                     0,
                 );
-                self.voice = Some(VoiceLine {
-                    samples,
-                    start: ctx.clock,
-                });
+                // The start time is read after the body video's read, the
+                // voice's decode and its play (`call 0x004c3440`
+                // @ 0x00460fa5, a real-time clock): the tick's clock plus
+                // the time the tick has taken.
+                let start = match (tick_start, ctx.now) {
+                    (Some(t0), Some(now)) => ctx.clock + (now() - t0).max(0.0),
+                    _ => ctx.clock,
+                };
+                self.voice = Some(VoiceLine { samples, start });
             }
             Some(Err(e)) => log::warn!("{}: {e}", line.voice),
             None => log::info!("{}: no voice", line.voice),

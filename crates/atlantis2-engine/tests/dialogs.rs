@@ -956,6 +956,56 @@ fn a_voiced_line_ends_when_the_output_has_played_its_voice() {
     );
 }
 
+/// Review 2026-12-23 #4: a line's start time is read after its body
+/// video's read, its voice's decode and its play (`call 0x004c3440`
+/// @ 0x00460fa5, a real-time clock), not at the tick's start: with a
+/// clock that runs 0.6 s within each tick (a slow disc), each line of
+/// dialog 360 starts 0.6 s later than without one.
+#[test]
+fn a_line_starts_after_its_video_and_voice_are_loaded() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    let Some(files) = game() else { return };
+    let starts = |files: A2Files, slow: bool| {
+        let mut e = Engine::new_game(files, Variant::default(), Fpu::default(), 640, 480).unwrap();
+        e.enter_view(7, (-164.394f32).to_radians(), 14.96f32.to_radians())
+            .unwrap();
+        if slow {
+            // Every reading 0.6 s after the one before.
+            let calls = AtomicU64::new(0);
+            e.set_time_source(Some(Box::new(move || {
+                calls.fetch_add(1, Ordering::Relaxed) as f64 * 0.6
+            })));
+        }
+        e.start_dialog(360).unwrap();
+        let mut starts: Vec<(String, f64)> = Vec::new();
+        let mut frame = 0u64;
+        while e.dialog().is_some() && frame < 60 * 30 {
+            e.set_clock((frame + 1) as f64 * PASS);
+            e.frame();
+            if let Some(d) = e.dialog() {
+                if let (Some(l), Some((_, start))) = (d.current_line(), d.voice()) {
+                    if starts.last().is_none_or(|(id, _)| *id != l.id) {
+                        starts.push((l.id.clone(), start));
+                    }
+                }
+            }
+            frame += 1;
+        }
+        starts
+    };
+    let fixed = starts(files, false);
+    let slow = starts(game().unwrap(), true);
+    let ids: Vec<&str> = slow.iter().map(|(i, _)| i.as_str()).collect();
+    assert_eq!(ids, ["360_01", "360_02", "360_03"]);
+    assert_eq!(fixed[0].0, slow[0].0);
+    // The first line opens at the same tick; later ones follow their
+    // voices, so later by the delay too.
+    assert!(
+        (slow[0].1 - fixed[0].1 - 0.6).abs() < 1e-9,
+        "{fixed:?} {slow:?}"
+    );
+}
+
 /// Every Tibet dialog (the 26 of `dialog_script_ti.txt`) started in view
 /// 7 and played to its end with its heads and bodies drawn, a click every
 /// 20 passes: the panorama back at 76° with the screen's centre after

@@ -982,7 +982,7 @@ impl A2App {
     /// The window's game before its window opens, its clock started at
     /// `now`.
     fn new(
-        engine: Engine,
+        mut engine: Engine,
         label: &str,
         fullscreen: bool,
         size: Option<(u32, u32)>,
@@ -1002,6 +1002,10 @@ impl A2App {
         // sound device the mix is played into nothing at the game's pace
         // ([`A2App::play_silent`]), so the voices still end.
         engine.voices().attach_output();
+        // What the original times within a tick with its real-time clock
+        // (a dialog line's start after its video and voice are read).
+        let t0 = Instant::now();
+        engine.set_time_source(Some(Box::new(move || t0.elapsed().as_secs_f64())));
         let silent = audio.is_none().then_some(0);
         let settings = settings_store(&engine);
         A2App {

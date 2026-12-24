@@ -454,6 +454,7 @@ impl Engine {
             clock: self.clock,
             // The field of view takes the screen's size (@ 0x004803e5).
             screen: fov_screen,
+            now: self.time_source.as_deref().map(|f| f as &dyn Fn() -> f64),
         };
         d.film_step(&mut ctx);
         let kind = d.kind();
