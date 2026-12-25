@@ -201,6 +201,10 @@ struct Viewer {
     game: Rc<RefCell<Game>>,
     /// The sound output, kept alive.
     _audio: Option<cpal::Stream>,
+    /// Set by the output when its device goes away (a headset unplugged):
+    /// the default device is then opened again, or the mix goes on on the
+    /// game's clock ([`Viewer::output_lost`]).
+    audio_lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// The game's script state (none in the menus).
     script: Option<Script>,
     /// The front end (splashes, menus, the planks).
@@ -323,11 +327,32 @@ impl Viewer {
         self.clock.us() as f64 / 1000.0
     }
 
+    /// The output's device gone while the game plays (cpal calls back no
+    /// more, so nothing would pull the mix): the default device opened
+    /// again; when there is none, the mix goes on on the game's clock from
+    /// `now_ms`, as without a device from the start.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn output_lost(&mut self, now_ms: f64) {
+        use std::sync::atomic::Ordering;
+        if !self.audio_lost.swap(false, Ordering::Relaxed) || self._audio.is_none() {
+            return;
+        }
+        log::warn!("audio output lost");
+        self._audio = None;
+        let core = self.game.borrow().sounds.core();
+        self._audio = start_sound(core, &self.audio_lost);
+        if self._audio.is_none() {
+            self.game.borrow_mut().sounds.lose_output(now_ms);
+        }
+    }
+
     /// The frame animations, then the `OnAnimationFinished` callbacks of
     /// those that finished; the movie, then `OnMovieFinished` if it ended.
     fn tick(&mut self, el: &ActiveEventLoop) {
         let now_us = self.clock.us();
         let now = now_us as f64 / 1000.0;
+        #[cfg(not(target_arch = "wasm32"))]
+        self.output_lost(now);
         self.front.tick(now, &mut self.saves);
         self.front_actions(el);
         if self.script.is_none() {
@@ -1028,7 +1053,11 @@ type SoundOut = crate::audio_out::web_out::WebOutput;
 /// The sound output: the 44,100 Hz stereo mix to the device, as is when
 /// the device runs at 44,100 Hz, else linearly resampled. (In the browser:
 /// silent while the page is hidden, the game held.)
-fn start_sound(core: atlantis4_engine::sound::Core) -> Option<SoundOut> {
+/// `lost` is set when the desktop's device goes away.
+fn start_sound(
+    core: atlantis4_engine::sound::Core,
+    lost: &std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> Option<SoundOut> {
     const RATE: u32 = atlantis4_engine::oalmix::RATE;
     // Resampler state: source frames not yet used, position in them.
     let mut src: Vec<i16> = Vec::new();
@@ -1079,9 +1108,12 @@ fn start_sound(core: atlantis4_engine::sound::Core) -> Option<SoundOut> {
         pos -= used as f64;
     };
     #[cfg(not(target_arch = "wasm32"))]
-    let stream = crate::audio_out::start_with_rate(fill, RATE);
+    let stream = crate::audio_out::start_watched_with_rate(fill, RATE, lost.clone());
     #[cfg(target_arch = "wasm32")]
-    let stream = crate::audio_out::web_out::start(fill, RATE);
+    let stream = {
+        let _ = lost;
+        crate::audio_out::web_out::start(fill, RATE)
+    };
     stream
 }
 
@@ -1399,7 +1431,8 @@ fn open_viewer_files(
         ..Options::default()
     };
     let boot = read_boot_vars(&engine, options).map_err(|e| e.to_string())?;
-    let audio = start_sound(game.borrow().sounds.core());
+    let audio_lost = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let audio = start_sound(game.borrow().sounds.core(), &audio_lost);
     game.borrow_mut().sounds.headless = audio.is_none();
     // The backup folder (`TeGetBackupPath`: `backupPathTemplate`,
     // `applicationTitle`) under Native's data folder: the saves and
@@ -1442,6 +1475,7 @@ fn open_viewer_files(
     };
     Ok(Viewer {
         _audio: audio,
+        audio_lost,
         game,
         script,
         front,

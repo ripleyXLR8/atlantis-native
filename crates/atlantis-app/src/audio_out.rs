@@ -37,6 +37,19 @@ where
     start_config(fill, None, Some(lost))
 }
 
+/// [`start_with_rate`], with `lost` set as [`start_watched`] sets it.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+pub fn start_watched_with_rate<F>(
+    fill: F,
+    rate: u32,
+    lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> Option<cpal::Stream>
+where
+    F: FnMut(&mut [f32], u32, usize) + Send + 'static,
+{
+    start_config(fill, Some(rate), Some(lost))
+}
+
 /// The same, asking the device for `rate` when it offers it (in any of
 /// its supported ranges), else its default rate.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]

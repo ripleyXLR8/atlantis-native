@@ -872,6 +872,12 @@ pub struct Stage {
     /// A call the scripts wait for has ended (a film, an animated look).
     wait_ended: bool,
     clock: f64,
+    /// The real time the front end's frame cap dropped from `clock`
+    /// ([`Play::frame_late`]): the films' clock is `clock` plus this, as
+    /// Bink paces a film on its own real-time clock (`BinkWait` in the
+    /// step @ 0x00456cb0), so the picture catches up with the voice,
+    /// which the mixer plays in real time, after a long frame.
+    film_lag: f64,
     /// Every call and request, for tests and logs.
     pub trace: Vec<String>,
 }
@@ -954,6 +960,7 @@ impl Stage {
             menu_requests: Vec::new(),
             wait_ended: false,
             clock: 0.0,
+            film_lag: 0.0,
             trace: Vec::new(),
         }
     }
@@ -1607,7 +1614,7 @@ impl Stage {
             log::warn!("{file}: not found");
             return false;
         };
-        let mut film = match Film::open(&lossy(name), Arc::from(data), Depth::Xrgb8888, self.clock)
+        let mut film = match Film::open(&lossy(name), Arc::from(data), Depth::Xrgb8888, self.film_now())
         {
             Ok(f) => f,
             Err(e) => {
@@ -1685,7 +1692,7 @@ impl Stage {
         // update instead, so the picture does not run ahead of the voice
         // by the load time (frame 1, drawn at the open, is at its time 0).
         if std::mem::take(&mut self.film_opened) {
-            let now = self.clock;
+            let now = self.film_now();
             if let Some((film, _)) = &mut self.film {
                 film.restart_clock(now);
             }
@@ -1697,8 +1704,13 @@ impl Stage {
 
     /// The loop's step (@ 0x0042b0f0): the film's own (@ 0x00456cb0) and
     /// its subtitles; the end it reports is taken at the next update.
+    /// The films' clock (see [`Stage::film_lag`]).
+    fn film_now(&self) -> f64 {
+        self.clock + self.film_lag
+    }
+
     fn film_step(&mut self) {
-        let now = self.clock;
+        let now = self.film_now();
         let Some((film, sound)) = &mut self.film else {
             return;
         };
@@ -4504,6 +4516,17 @@ impl Play {
     /// with none, the sprite (@ 0x00430b70), the cursor (@ 0x0042c030);
     /// last the scene's update (@ 0x0044c380, the sprites' step) and the
     /// sound (@ 0x00459fd0). Moves and clicks outside play are dropped.
+    /// The real time a frame took beyond the `dt` the front end passed
+    /// (its cap on a frame's time, after a hitch): counted by the films'
+    /// clock only, so a film's picture and subtitles catch up with its
+    /// voice (one frame an update, as the step allows) instead of staying
+    /// behind it until the film's end.
+    pub fn frame_late(&mut self, secs: f64) {
+        if secs > 0.0 {
+            self.stage.borrow_mut().film_lag += secs;
+        }
+    }
+
     pub fn update(&mut self, dt: f64) {
         if self.logos_playing() {
             // The logos' loop (@ 0x0043d6a0): the film's steps only.

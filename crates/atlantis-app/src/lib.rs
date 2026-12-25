@@ -12,7 +12,7 @@ use std::num::NonZeroU32;
 use std::rc::Rc;
 
 use atlantis_data::Game;
-use atlantis_engine::audio::Mixer;
+use atlantis_engine::audio::{Mixer, SilentOut};
 use atlantis_engine::hd::{self, tile_for_output, HdCompositor, HdFrame, HdText};
 use atlantis_engine::options_menu::{MenuAction, MenuValues, OptionsMenu};
 use atlantis_engine::persist::{Graphics, Settings};
@@ -264,13 +264,18 @@ pub struct App {
     /// Fractions of the relative motion not yet sent.
     rel_acc: (f64, f64),
     audio: Option<cpal::Stream>,
+    /// Set by the output when its device goes away (a headset unplugged):
+    /// the stream is then opened again on the default device, or the mix
+    /// played out silently ([`App::output_lost`]).
+    #[cfg(not(target_arch = "wasm32"))]
+    audio_lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// The browser starts sound only after a user gesture.
     audio_pending: bool,
-    /// In the browser until the sound starts (or without a sound
-    /// output): the samples the mixer has played out silently, at the
-    /// game's clock, so that its voices advance and end as with an output.
-    #[cfg(target_arch = "wasm32")]
-    silent_at: Option<u64>,
+    /// Without a sound output (in the browser until the sound starts, on
+    /// the desktop when no device opens): the mixer played out silently
+    /// at the game's clock, so that its voices advance and end as with an
+    /// output.
+    silent: Option<SilentOut>,
     /// In the browser: when the page was hidden (the game held and
     /// silent since then), and the last redraw (a longer pause of the
     /// redraws is not game time).
@@ -436,9 +441,13 @@ impl App {
             last_cursor: None,
             rel_acc: (0.0, 0.0),
             audio: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            audio_lost: Default::default(),
             audio_pending: true,
             #[cfg(target_arch = "wasm32")]
-            silent_at: Some(0),
+            silent: Some(SilentOut::from_ms(0)),
+            #[cfg(not(target_arch = "wasm32"))]
+            silent: None,
             #[cfg(target_arch = "wasm32")]
             hidden_at: None,
             #[cfg(target_arch = "wasm32")]
@@ -804,7 +813,13 @@ impl App {
             self.audio_pending = false;
             #[cfg(not(target_arch = "wasm32"))]
             {
-                self.audio = audio_out::start(self.sys.mixer.clone());
+                self.audio = self.open_output();
+                // No device: the mix played into nothing from now on, as
+                // Atlantis II does, so that the voices still end.
+                self.silent = self
+                    .audio
+                    .is_none()
+                    .then(|| SilentOut::from_ms(self.game_ms()));
             }
             // The browser: silent while the page is hidden (its redraws
             // stop, its sound output does not), even when the change was
@@ -821,29 +836,58 @@ impl App {
                     }
                 });
                 if self.audio.is_some() {
-                    self.silent_at = None;
+                    self.silent = None;
                 }
             }
         }
     }
 
-    /// In the browser before the sound starts: the mixer played out up to
-    /// `ms` of the game's clock and dropped, as the output would play it
-    /// (A2's `play_silent`): a line's voice ends, a sound started before
-    /// the first gesture is not heard all at once at it.
-    #[cfg(target_arch = "wasm32")]
+    /// Without a sound output (in the browser before the sound starts, on
+    /// the desktop without a device): the mixer played out up to `ms` of
+    /// the game's clock and dropped, as the output would play it (A2's
+    /// `play_silent`): a line's voice ends, a sound started before the
+    /// first gesture is not heard all at once at it.
     fn play_silent(&mut self, ms: u64) {
-        const RATE: u32 = 44_100;
-        let Some(done) = self.silent_at else { return };
-        let due = ms * u64::from(RATE) / 1000;
-        let mut buf = vec![0.0f32; 2 * 1024];
-        let mut at = done;
-        while at < due {
-            let n = (due - at).min(1024) as usize;
-            self.sys.mixer.fill(&mut buf[..2 * n], RATE, 2);
-            at += n as u64;
+        if let Some(s) = &mut self.silent {
+            s.play_to(&self.sys.mixer, ms);
         }
-        self.silent_at = Some(at);
+    }
+
+    /// The default device's stream pulling from the mixer, watched for
+    /// the device going away.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn open_output(&self) -> Option<cpal::Stream> {
+        let mixer = self.sys.mixer.clone();
+        audio_out::start_watched(
+            move |out, rate, channels| mixer.fill(out, rate, channels),
+            self.audio_lost.clone(),
+        )
+    }
+
+    /// The output's device gone while the game plays (cpal calls back no
+    /// more): the default device opened again; when there is none, the
+    /// mix played out silently from the game's clock `ms`, as without a
+    /// device from the start.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn output_lost(&mut self, ms: u64) {
+        use std::sync::atomic::Ordering;
+        if !self.audio_lost.swap(false, Ordering::Relaxed) || self.audio.is_none() {
+            return;
+        }
+        log::warn!("audio output lost");
+        self.audio = None;
+        self.audio = self.open_output();
+        if self.audio.is_none() {
+            self.silent = Some(SilentOut::from_ms(ms));
+        }
+    }
+
+    /// The game's clock now (ms since its start).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn game_ms(&self) -> u64 {
+        Instant::now()
+            .saturating_duration_since(self.start)
+            .as_millis() as u64
     }
 
     /// In the browser, the page hidden or shown again (another tab, the
@@ -893,9 +937,9 @@ impl App {
     #[cfg(not(target_arch = "wasm32"))]
     fn step_paced(&mut self) -> bool {
         let held = self.held_by_inactive_window();
-        let Some(runner) = &mut self.runner else {
+        if self.runner.is_none() {
             return true;
-        };
+        }
         let now = Instant::now();
         if now < self.next_frame {
             return true;
@@ -905,6 +949,13 @@ impl App {
             self.next_frame = now + FRAME; // fell behind: do not catch up
         }
         let ms = now.duration_since(self.start).as_millis() as u64;
+        self.output_lost(ms);
+        // Without a device the mix is played out at the game's clock, held
+        // or not, as an output plays it.
+        self.play_silent(ms);
+        let Some(runner) = &mut self.runner else {
+            return true;
+        };
         // With `--original` (`Enhancements::background_run` off), the
         // original's hold while its window is not the active one: no step,
         // the clock and the 200 Hz timer go on (`Runner::hold`).

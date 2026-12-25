@@ -1008,3 +1008,30 @@ fn a_middle_press_takes_the_held_buttons() {
     frames(&mut play, 1);
     assert!(play.stage().inventory_open_now());
 }
+
+/// A film is paced by Bink's real-time clock (`BinkWait` in the step
+/// @ 0x00456cb0), its voice by the mixer in real time: the time a frame
+/// took beyond the front end's cap ([`Play::frame_late`]) still moves the
+/// film on, so its picture catches up (one frame an update) instead of
+/// staying behind the voice until the film's end.
+#[test]
+fn a_film_catches_up_after_a_long_frame() {
+    let Some(d) = dvd() else { return };
+    let run = |late: f64| {
+        let src: Arc<dyn atlantis_data::FileSource> =
+            Arc::new(Atlantis5Source::open(&d.join("datas")).expect("the extracted tree"));
+        let mut play = Play::new(src, "french", None).expect("play");
+        play.new_game();
+        frames(&mut play, 3);
+        assert!(play.stage().film_playing(), "cine01 plays");
+        // A 1.25 s frame, passed as the cap's 0.25 s.
+        play.frame_late(late);
+        play.update(0.25);
+        for _ in 0..120 {
+            play.update(1.0 / 60.0);
+        }
+        play.stage().film_frame().expect("the film still plays").0
+    };
+    let (kept, dropped) = (run(1.0), run(0.0));
+    assert!(kept >= dropped + 5, "{kept} vs {dropped}");
+}
