@@ -232,6 +232,12 @@ pub struct Game {
     /// @ 0x0042ac35 before the Escape handler): the in-game menu's
     /// `BT_BACK` enters the view again with them ([`Game::reenter_view`]).
     escape_angles: (f32, f32),
+    /// The save's quaternion (0x0077b678..0x0077b684, copied by the
+    /// writer through 0x00441080): identity at start (0x0043f0e0), the
+    /// camera's at each Escape from the warp (0x00441000 @ 0x0042ad41,
+    /// before the menu's capture) and the loaded one (0x00441040). Not
+    /// the live camera: a `SAVE=n` quick save keeps the last of those.
+    saved_quaternion: [f32; 4],
     centre: Option<usize>,
     /// The view's place animations, the faces they are drawn into, the
     /// C library's `rand` and the 15 Hz tick count with its "a tick
@@ -565,6 +571,7 @@ impl Game {
             zoom: Zoom::default(),
             moving: Moving::default(),
             escape_angles: (0.0, 0.0),
+            saved_quaternion: [0.0, 0.0, 0.0, 1.0],
             centre: None,
             slots: Slots::default(),
             spw_cache: HashMap::new(),
@@ -3412,8 +3419,7 @@ impl Game {
                     .collect(),
             })
             .collect();
-        let (yaw, pitch) = self.camera.angles();
-        let q = angles_quaternion(yaw, pitch);
+        let q = self.saved_quaternion;
         let mut g = SaveGame {
             current_cd: self.current_cd,
             // The same writer for the script's quick saves (`SAVE=n`) and
@@ -4968,6 +4974,8 @@ impl Host for Game {
     }
 
     fn set_camera_quaternion(&mut self, q: [f32; 4]) {
+        // 0x00441040 writes the save's quaternion too.
+        self.saved_quaternion = q;
         let (yaw, pitch) = quaternion_angles(q);
         self.camera.enter(yaw, pitch);
         self.look.stop();

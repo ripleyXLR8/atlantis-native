@@ -227,6 +227,10 @@ impl Game {
                     // 0x0042c618).
                     self.stop_all_sfx_2004();
                 } else {
+                    // The save's quaternion from the camera (0x00441000
+                    // @ 0x0042ad41, before the capture).
+                    let (yaw, pitch) = self.camera.angles();
+                    self.saved_quaternion = super::angles_quaternion(yaw, pitch);
                     // Every sound object stopped (@ 0x0042acff → 0x00433580:
                     // the sound map 0x00759340 walked, `PLAYSOUND`'s and the
                     // puzzles' sounds with the rest).
@@ -726,6 +730,36 @@ mod tests {
         assert!(g.show_start_page());
         g.escape();
         assert_eq!(g.menus.page, PAGE_MAIN);
+    }
+
+    /// The save's quaternion is the one captured at the last Escape from
+    /// the warp (0x00441000 @ 0x0042ad41), identity before (0x0043f0e0),
+    /// not the live camera (0x00441080 copies 0x0077b678).
+    #[test]
+    fn saves_write_the_escape_quaternion() {
+        let Some(mut g) = game() else {
+            return;
+        };
+        assert!(g.new_game());
+        let quaternion = |g: &mut Game| {
+            let name = g.save_game().unwrap();
+            let text = String::from_utf8_lossy(&g.read_save(&name).unwrap()).into_owned();
+            text.lines()
+                .filter(|l| l.starts_with("Quaternion"))
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        };
+        g.camera.enter(1.0, 0.0);
+        let identity = quaternion(&mut g);
+        let parse = |q: &[String]| -> Vec<f32> {
+            q.iter()
+                .map(|l| l.rsplit('=').next().unwrap().trim().parse().unwrap())
+                .collect()
+        };
+        assert_eq!(parse(&identity), [0.0, 0.0, 0.0, 1.0]);
+        g.mode = Mode::Warp;
+        g.escape();
+        assert_eq!(g.saved_quaternion, super::super::angles_quaternion(1.0, 0.0));
     }
 
     /// `Atlantis3.cfg`'s `Time` counters (@ 0x00408f80, @ 0x00452000):
