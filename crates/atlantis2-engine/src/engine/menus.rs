@@ -313,7 +313,7 @@ impl MenuHost for Engine {
     }
 
     fn disc_inserted(&mut self) {
-        self.with_script(|s, h| s.disc_inserted(h));
+        self.after_disc_inserted();
     }
 
     fn menu_cursor(&mut self) {

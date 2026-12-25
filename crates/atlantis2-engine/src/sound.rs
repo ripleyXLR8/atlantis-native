@@ -410,6 +410,15 @@ impl Voices {
         })
     }
 
+    /// Where a voice that plays is, in source frames (DirectSound's play
+    /// cursor).
+    pub fn position(&self, voice: usize) -> Option<f64> {
+        self.lock()
+            .voices
+            .get(voice)
+            .and_then(|v| v.as_ref().map(|v| v.pos))
+    }
+
     pub fn is_playing(&self, voice: usize) -> bool {
         matches!(self.lock().voices.get(voice), Some(Some(_)))
     }

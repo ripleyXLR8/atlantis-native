@@ -495,6 +495,11 @@ pub struct Engine {
     next_view: Option<u32>,
     /// The arrival angles (@ 0x005e2f30 / 0x005e2f34), radians.
     arrival: (f32, f32),
+    /// A load's "init after load" waiting for the CD page (the flag
+    /// @ 0x005dcf74 = 0 with a disc change pending): the save it restores.
+    after_load: Option<Box<atlantis2_data::save::SaveData>>,
+    /// The host's real-time clock ([`Engine::set_time_source`]).
+    time_source: Option<Box<dyn Fn() -> f64 + Send>>,
     /// The zone under the centre (@ 0x006d85e0) as (view, index): the
     /// pointer stays on the old view's zone after a move until the next
     /// pick.
@@ -1024,6 +1029,8 @@ impl Engine {
             move_pending: false,
             next_view: None,
             arrival: (0.0, 0.0),
+            after_load: None,
+            time_source: None,
             centre_zone: None,
             pick_view: None,
             sprite_hit: None,
@@ -1424,6 +1431,7 @@ impl Engine {
             master: self.music.master,
             clock: t,
             screen,
+            now: self.time_source.as_deref().map(|f| f as &dyn Fn() -> f64),
         };
         let going = d.tick(&mut ctx);
         if going {
@@ -1513,6 +1521,14 @@ impl Engine {
     /// its passes do not reach the scheduler. The pass that started it
     /// goes on after its last frame (a 15 Hz task due in that pass runs
     /// then), its next time counted from that pass's time.
+    /// A real-time clock (seconds, any origin) for what the original
+    /// times within a tick with FUN_004c3440 (a dialog line's start,
+    /// read after its video and voice are loaded, @ 0x00460fa5). Without
+    /// one (the tests) no time passes within a tick.
+    pub fn set_time_source(&mut self, now: Option<Box<dyn Fn() -> f64 + Send>>) {
+        self.time_source = now;
+    }
+
     pub fn set_clock(&mut self, now: f64) {
         if self.copying() {
             self.clock = now;

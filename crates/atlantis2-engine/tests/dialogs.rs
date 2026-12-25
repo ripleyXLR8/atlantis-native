@@ -956,6 +956,110 @@ fn a_voiced_line_ends_when_the_output_has_played_its_voice() {
     );
 }
 
+/// Review 2026-12-23 #5: with a sound output, a line lasts while the
+/// output moves voice 1 on, with no time test (FUN_0047a9c0(1)
+/// @ 0x0046101b, the next line @ 0x00461029): an output that stops for
+/// 1.5 s in the middle of line 360_01 and goes on again does not lose
+/// the end of the voice (the old guard ended it 1 s after its length on
+/// the clock).
+#[test]
+fn a_voiced_line_outlasts_a_stall_of_the_output() {
+    let Some(files) = game() else { return };
+    let mut e = Engine::new_game(files, Variant::default(), Fpu::default(), 640, 480).unwrap();
+    e.enter_view(7, (-164.394f32).to_radians(), 14.96f32.to_radians())
+        .unwrap();
+    e.voices().attach_output();
+    e.start_dialog(360).unwrap();
+    let (from, stall) = (1.0, 1.5);
+    let mut first: Option<f64> = None;
+    let mut mixed = 0.0f64;
+    let mut out = Vec::new();
+    let mut lines: Vec<(String, f64)> = Vec::new();
+    let mut frame = 0u64;
+    while e.dialog().is_some() && frame < 60 * 30 {
+        let t = (frame + 1) as f64 * PASS;
+        e.set_clock(t);
+        e.frame();
+        if let Some(l) = e.dialog().and_then(|d| d.current_line()) {
+            if lines.last().is_none_or(|(id, _)| *id != l.id) {
+                lines.push((l.id.clone(), t));
+            }
+            first.get_or_insert(t);
+        }
+        // The output mixes in step with the clock but for `stall` seconds
+        // from `from` on.
+        if let Some(t0) = first {
+            let d = t - t0;
+            let played = if d < from { d } else { (d - stall).max(from) };
+            let want = (played * 22050.0).floor();
+            let n = (want - mixed) as usize;
+            if n > 0 {
+                out.resize(2 * n, 0.0);
+                e.voices().fill(&mut out, 22050, 2);
+                mixed += n as f64;
+            }
+        }
+        frame += 1;
+    }
+    let ids: Vec<&str> = lines.iter().map(|(i, _)| i.as_str()).collect();
+    assert_eq!(ids, ["360_01", "360_02", "360_03"]);
+    let len = lines[1].1 - lines[0].1;
+    assert!(
+        (2.73 + stall..2.73 + stall + 3.0 / 15.0 + PASS).contains(&len),
+        "{len}"
+    );
+}
+
+/// Review 2026-12-23 #4: a line's start time is read after its body
+/// video's read, its voice's decode and its play (`call 0x004c3440`
+/// @ 0x00460fa5, a real-time clock), not at the tick's start: with a
+/// clock that runs 0.6 s within each tick (a slow disc), each line of
+/// dialog 360 starts 0.6 s later than without one.
+#[test]
+fn a_line_starts_after_its_video_and_voice_are_loaded() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    let Some(files) = game() else { return };
+    let starts = |files: A2Files, slow: bool| {
+        let mut e = Engine::new_game(files, Variant::default(), Fpu::default(), 640, 480).unwrap();
+        e.enter_view(7, (-164.394f32).to_radians(), 14.96f32.to_radians())
+            .unwrap();
+        if slow {
+            // Every reading 0.6 s after the one before.
+            let calls = AtomicU64::new(0);
+            e.set_time_source(Some(Box::new(move || {
+                calls.fetch_add(1, Ordering::Relaxed) as f64 * 0.6
+            })));
+        }
+        e.start_dialog(360).unwrap();
+        let mut starts: Vec<(String, f64)> = Vec::new();
+        let mut frame = 0u64;
+        while e.dialog().is_some() && frame < 60 * 30 {
+            e.set_clock((frame + 1) as f64 * PASS);
+            e.frame();
+            if let Some(d) = e.dialog() {
+                if let (Some(l), Some((_, start))) = (d.current_line(), d.voice()) {
+                    if starts.last().is_none_or(|(id, _)| *id != l.id) {
+                        starts.push((l.id.clone(), start));
+                    }
+                }
+            }
+            frame += 1;
+        }
+        starts
+    };
+    let fixed = starts(files, false);
+    let slow = starts(game().unwrap(), true);
+    let ids: Vec<&str> = slow.iter().map(|(i, _)| i.as_str()).collect();
+    assert_eq!(ids, ["360_01", "360_02", "360_03"]);
+    assert_eq!(fixed[0].0, slow[0].0);
+    // The first line opens at the same tick; later ones follow their
+    // voices, so later by the delay too.
+    assert!(
+        (slow[0].1 - fixed[0].1 - 0.6).abs() < 1e-9,
+        "{fixed:?} {slow:?}"
+    );
+}
+
 /// Every Tibet dialog (the 26 of `dialog_script_ti.txt`) started in view
 /// 7 and played to its end with its heads and bodies drawn, a click every
 /// 20 passes: the panorama back at 76° with the screen's centre after

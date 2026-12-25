@@ -320,6 +320,12 @@ impl Engine {
         false
     }
 
+    /// FUN_0040e150: whether a disc change is pending (@ 0x00656aec), the
+    /// CD page asked for and not opened yet.
+    pub(super) fn disc_change_pending(&self) -> bool {
+        self.media.cd_request.is_some()
+    }
+
     /// The CD page asked for by [`Engine::ask_disc`], opened at the start
     /// of a pass (`AtlMenu_start_CD` @ 0x004869f0: loop type 5).
     pub(super) fn open_cd_page(&mut self) {
