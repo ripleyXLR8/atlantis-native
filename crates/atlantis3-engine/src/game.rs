@@ -3975,7 +3975,12 @@ impl Game {
                         r.hidden = Some((id, state));
                     }
                     self.ev(|| format!("AnimHide({id})"));
+                    // `AnimHide` is HIDEPERSO's 0x0045f610: the slots and
+                    // the show table (id, 1) := 0 (@ 0x0045f688).
                     self.slots.hide(id, 1, self.now);
+                    if let Some(s) = self.script.as_mut() {
+                        s.show_row(id, false, 1);
+                    }
                 }
                 self.perform();
                 return;
@@ -3989,7 +3994,12 @@ impl Game {
         if let Some((id, state)) = self.running.as_mut().and_then(|r| r.hidden.take()) {
             if state != -1 {
                 self.ev(|| format!("AnimShow({id})"));
+                // SHOWPERSO's 0x0045f520: the slot and the show table
+                // (id, 1) := 1 (@ 0x0045f5fb).
                 self.slots.show(id, 1, state, self.now);
+                if let Some(s) = self.script.as_mut() {
+                    s.show_row(id, true, 1);
+                }
             }
         }
     }

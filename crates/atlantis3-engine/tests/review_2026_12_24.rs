@@ -167,3 +167,47 @@ fn place_animations_move_during_a_3d_dialog() {
     assert_eq!(g.mode(), Mode::Dialog);
     assert_ne!(frames(&g), before, "the slots stepped during the dialog");
 }
+
+/// Finding 8: the dialog's `AnimHide` / `AnimShow` are HIDEPERSO's and
+/// SHOWPERSO's functions (0x0045f610 / 0x0045f520), which write the show
+/// table (@ 0x0045f688 / 0x0045f5fb): the boss's ids 10 and 13, hidden by
+/// dialog 11 and not shown again, stay hidden in the next views.
+#[test]
+fn dialog_hidden_animations_stay_hidden_in_the_show_table() {
+    use atlantis3_engine::{Game, Mode};
+    let Some(dir) = atlantis3_data::testing::install_dir() else {
+        return;
+    };
+    let mut g = Game::new(A3Files::open_dir(&dir).unwrap().0).unwrap();
+    assert!(g.new_game());
+    let mut t = 0.0;
+    while g.mode() != Mode::Warp || g.video().is_some() {
+        t += 1.0 / 30.0;
+        g.step(t);
+        if g.video().is_some() {
+            g.finish_video();
+        }
+    }
+    g.reload_dialogs(1);
+    g.voice_model = Some(3);
+    g.dialog_events = Some(Vec::new());
+    // The boss's entities shown in the table (as a script leaves them).
+    g.run_command("(ShowPerso=HOG_BOSS)");
+    g.run_command("(ShowPerso=CMP_BOSS)");
+    for id in [10, 13] {
+        let row = g.script().unwrap().shown.iter().find(|r| r.id == id && r.kind == 1).cloned();
+        assert_eq!(row.map(|r| r.shown), Some(true), "id {id}");
+    }
+    g.start_dialog_now(11, false);
+    let mut passes = 0;
+    while g.dialog_pass(true) {
+        passes += 1;
+        assert!(passes < 10_000);
+    }
+    let events = g.dialog_events.take().unwrap();
+    for id in [10, 13] {
+        assert!(events.contains(&format!("AnimHide({id})")), "{events:?}");
+        let row = g.script().unwrap().shown.iter().find(|r| r.id == id && r.kind == 1).cloned();
+        assert_eq!(row.map(|r| r.shown), Some(false), "id {id}");
+    }
+}
