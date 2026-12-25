@@ -1,19 +1,13 @@
 //! Sound output: a cpal stream pulling samples from the engine's mixer.
 
-#[cfg(not(target_arch = "wasm32"))]
-use atlantis_engine::audio::Mixer;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
-/// Opens the default output device; `None` (logged) when there is none.
-/// The stream plays while it is kept alive. (The browser's goes through
-/// [`start_with`], silent while the page is hidden.)
-#[cfg(not(target_arch = "wasm32"))]
-pub fn start(mixer: Mixer) -> Option<cpal::Stream> {
-    start_with(move |out, rate, channels| mixer.fill(out, rate, channels))
-}
-
-/// The same for any mixer: `fill(out, rate, channels)` writes interleaved
-/// samples.
+/// Opens the default output device with `fill(out, rate, channels)`
+/// writing interleaved samples; `None` (logged) when there is none. The
+/// stream plays while it is kept alive. Only the browser's front ends use
+/// it (their output silent while the page is hidden); the desktop's go
+/// through [`start_watched`].
+#[cfg(target_arch = "wasm32")]
 pub fn start_with<F>(fill: F) -> Option<cpal::Stream>
 where
     F: FnMut(&mut [f32], u32, usize) + Send + 'static,
@@ -21,11 +15,11 @@ where
     start_config(fill, None, None)
 }
 
-/// [`start_with`], with `lost` set when the device goes away while the
-/// stream plays (cpal's `StreamError::DeviceNotAvailable`, after which it
-/// calls back no more: WASAPI's `AUDCLNT_E_DEVICE_INVALIDATED`,
-/// CoreAudio's device-alive listener; ALSA reports only backend errors,
-/// which do not set it).
+/// Opens the default output device (as `start_with` does), with `lost`
+/// set when the device goes away while the stream plays (cpal's
+/// `StreamError::DeviceNotAvailable`, after which it calls back no more:
+/// WASAPI's `AUDCLNT_E_DEVICE_INVALIDATED`, CoreAudio's device-alive
+/// listener; ALSA reports only backend errors, which do not set it).
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub fn start_watched<F>(
     fill: F,
@@ -37,7 +31,8 @@ where
     start_config(fill, None, Some(lost))
 }
 
-/// [`start_with_rate`], with `lost` set as [`start_watched`] sets it.
+/// [`start_watched`], asking the device for `rate` when it offers it (in
+/// any of its supported ranges), else its default rate.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub fn start_watched_with_rate<F>(
     fill: F,
@@ -48,16 +43,6 @@ where
     F: FnMut(&mut [f32], u32, usize) + Send + 'static,
 {
     start_config(fill, Some(rate), Some(lost))
-}
-
-/// The same, asking the device for `rate` when it offers it (in any of
-/// its supported ranges), else its default rate.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-pub fn start_with_rate<F>(fill: F, rate: u32) -> Option<cpal::Stream>
-where
-    F: FnMut(&mut [f32], u32, usize) + Send + 'static,
-{
-    start_config(fill, Some(rate), None)
 }
 
 fn start_config<F>(
