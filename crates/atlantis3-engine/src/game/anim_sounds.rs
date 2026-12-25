@@ -40,7 +40,10 @@ impl Game {
     /// The sounds of the shown place animations, before the frame's
     /// sprites ([`crate::game`]'s `draw_warp_only`).
     pub(crate) fn anim_sounds_a3(&mut self) {
-        let dialog = self.running.is_some();
+        // The dialog flag 0x00755750: set from the dialog's start to its
+        // end, the voixoff and 3D bodies' warp passes included (the
+        // running line is out of `self.running` during `perform`).
+        let dialog = self.running.is_some() || self.mode == super::Mode::Dialog;
         let slots: Vec<(String, i32)> = self
             .slots
             .slots

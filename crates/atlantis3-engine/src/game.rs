@@ -2583,7 +2583,10 @@ impl Game {
         // 2004 program's at the end of every warp draw (FUN_00444870
         // @ 0x00444917, FUN_0043b0a0: no 15 Hz gate).
         if std::mem::take(&mut self.anim_tick) || self.slots.evolution {
-            self.slots.step(self.now, &mut self.rand);
+            // In a dialog (game mode 5) the step skips the hand-over: the
+            // voixoff body's warp pass (@ 0x0046760e) runs it.
+            let dialog = !self.slots.evolution && self.mode == Mode::Dialog;
+            self.slots.step_in(self.now, &mut self.rand, dialog);
         }
         // The renderer leaves the control word 0x0e7f.
         self.camera.fpu = self.renderer.fpu;
@@ -2594,6 +2597,59 @@ impl Game {
             self.draw_cursor();
         }
         true
+    }
+
+    /// The dialog's warp pass (0x00440690 into the body surface): the
+    /// cube with the view's shown place animations drawn into a copy of
+    /// its faces (`sprites`), through the dialog's renderer at the
+    /// dialog's size.
+    fn dialog_cube(&mut self, out: &mut Surface, sprites: bool) {
+        if self.place.faces.any_empty() {
+            return;
+        }
+        let m = self.camera.matrix();
+        let proj = self.camera.projection();
+        self.dialog_renderer.fpu = self.camera.fpu;
+        let sprites = sprites && self.slots.slots.iter().any(|s| s.shown);
+        let (renderer, slots, ticks) = (&mut self.dialog_renderer, &self.slots, self.ticks);
+        match (&self.place.faces, &mut self.work, out) {
+            (Faces::Rgb565(f), work, Surface::Rgb565(out)) => {
+                if sprites {
+                    if !matches!(work, Faces::Rgb565(_)) {
+                        *work = Faces::Rgb565(Default::default());
+                    }
+                    let Faces::Rgb565(w) = work else {
+                        unreachable!()
+                    };
+                    for (a, b) in w.iter_mut().zip(f) {
+                        a.clone_from(b);
+                    }
+                    slots.draw(w, ticks);
+                    renderer.render(w, &m, proj, out);
+                } else {
+                    renderer.render(f, &m, proj, out);
+                }
+            }
+            (Faces::Xrgb8888(f), work, Surface::Xrgb8888(out)) => {
+                if sprites {
+                    if !matches!(work, Faces::Xrgb8888(_)) {
+                        *work = Faces::Xrgb8888(Default::default());
+                    }
+                    let Faces::Xrgb8888(w) = work else {
+                        unreachable!()
+                    };
+                    for (a, b) in w.iter_mut().zip(f) {
+                        a.clone_from(b);
+                    }
+                    slots.draw(w, ticks);
+                    renderer.render(w, &m, proj, out);
+                } else {
+                    renderer.render(f, &m, proj, out);
+                }
+            }
+            _ => {}
+        }
+        self.camera.fpu = self.dialog_renderer.fpu;
     }
 
     /// The cube with the view's sprites drawn into a copy of its faces
@@ -3759,19 +3815,23 @@ impl Game {
             let fov = self.camera_fov;
             (self.camera.cx, self.camera.cy) = ((sw / 2) as f32, (sh / 2) as f32);
             self.camera.set_fov(fov, sw as u32, sh as u32);
-            let m = self.camera.matrix();
-            let proj = self.camera.projection();
-            self.dialog_renderer.fpu = self.camera.fpu;
-            match (&self.place.faces, &mut r.surface) {
-                (Faces::Rgb565(f), Surface::Rgb565(out)) if !self.place.faces.any_empty() => {
-                    self.dialog_renderer.render(f, &m, proj, out)
+            if r.video.is_some() {
+                // The warp pass into the body surface (0x00440690
+                // @ 0x00467690): the sprite pass's sounds (stopped, a
+                // dialog runs), the shown slots drawn into the faces, the
+                // cube, then the 15 Hz step in game mode 5 (no hand-over).
+                self.anim_sounds_a3();
+                self.dialog_cube(&mut r.surface, true);
+                if std::mem::take(&mut self.anim_tick) {
+                    self.slots.step_in(self.now, &mut self.rand, true);
                 }
-                (Faces::Xrgb8888(f), Surface::Xrgb8888(out)) if !self.place.faces.any_empty() => {
-                    self.dialog_renderer.render(f, &m, proj, out)
-                }
-                _ => {}
+            } else {
+                // No video open: the original makes no warp pass
+                // (@ 0x00467725) and the surface keeps what it held; what
+                // a surface no video ever drew holds is not established,
+                // so the bare panorama is drawn as before.
+                self.dialog_cube(&mut r.surface, false);
             }
-            self.camera.fpu = self.dialog_renderer.fpu;
             match r.video.as_mut() {
                 Some(v) => {
                     r.head_frame = v.draw_next(&mut r.surface, sw, sh);

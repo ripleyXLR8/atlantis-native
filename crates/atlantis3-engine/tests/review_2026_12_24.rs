@@ -121,3 +121,49 @@ fn load_writes_the_world_place_index() {
     assert!(s.load_a3(&mut h, &load_data("Hoggar.wam", 1, vec![(1011, 9)])));
     assert_eq!(s.flags[1011], 4, "hoggar's index in the place table");
 }
+
+/// Finding 7: a 3D dialog with a body video makes the warp pass into its
+/// surface each tick (0x00440690 @ 0x00467690), which draws the shown
+/// place animations and steps them at 15 Hz (0x00439c90): they move on
+/// behind the body (before the fix their clocks froze).
+#[test]
+fn place_animations_move_during_a_3d_dialog() {
+    use atlantis3_engine::{Game, Mode};
+    let Some(dir) = atlantis3_data::testing::install_dir() else {
+        return;
+    };
+    let mut g = Game::new(A3Files::open_dir(&dir).unwrap().0).unwrap();
+    assert!(g.new_game());
+    let mut t = 0.0;
+    while g.mode() != Mode::Warp || g.video().is_some() {
+        t += 1.0 / 30.0;
+        g.step(t);
+        if g.video().is_some() {
+            g.finish_video();
+        }
+    }
+    // hoggar.wam's view 5, whose slots animate (tests/spw_step.rs).
+    g.run_command("(Vue=5)");
+    t += 1.0 / 15.0;
+    g.step(t);
+    g.reload_dialogs(1);
+    g.voice_model = Some(1000);
+    g.start_dialog_now(10, false);
+    assert_eq!(g.mode(), Mode::Dialog);
+    let frames = |g: &Game| -> Vec<(String, i32)> {
+        g.slots()
+            .slots
+            .iter()
+            .filter(|s| s.shown && s.last > 1)
+            .map(|s| (s.name.clone(), s.frame))
+            .collect()
+    };
+    let before = frames(&g);
+    assert!(!before.is_empty(), "animated slots in the dialog's view");
+    for _ in 0..20 {
+        t += 1.0 / 15.0;
+        g.step(t);
+    }
+    assert_eq!(g.mode(), Mode::Dialog);
+    assert_ne!(frames(&g), before, "the slots stepped during the dialog");
+}
