@@ -1030,7 +1030,8 @@ fn a_film_catches_up_after_a_long_frame() {
         for _ in 0..120 {
             play.update(1.0 / 60.0);
         }
-        play.stage().film_frame().expect("the film still plays").0
+        let frame = play.stage().film_frame().expect("the film still plays").0;
+        frame
     };
     let (kept, dropped) = (run(1.0), run(0.0));
     assert!(kept >= dropped + 5, "{kept} vs {dropped}");
