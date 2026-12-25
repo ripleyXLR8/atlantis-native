@@ -1162,6 +1162,11 @@ impl Game {
     /// branch: GOG.com's German install has no `intro_ger.hnm`, so it
     /// plays `intro.hnm` alone, like the other languages.
     pub fn start_intro(&mut self) {
+        // The start-up's player := 0 (0x0045f0c0(0) @ 0x004d68f9): the
+        // data's 1 is for harness entry points only. With no player,
+        // Escape on the start page opens the in-game menu with its load,
+        // save and back buttons off (@ 0x0042af7f..0x0042afa7).
+        self.player = 0;
         let mut videos = if self.release.cd_intro_table() {
             intro_videos_cd(&self.startup.config.langue)
         } else {

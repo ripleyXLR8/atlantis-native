@@ -713,6 +713,21 @@ mod tests {
         assert_eq!(g.player, 5);
     }
 
+    /// The start-up sets the player to 0 (@ 0x004d68f9), so Escape on the
+    /// boot start page opens the in-game menu (@ 0x0042af7f..0x0042afa7).
+    #[test]
+    fn escape_on_the_boot_start_page_opens_the_menu() {
+        let Some(mut g) = game() else {
+            return;
+        };
+        g.start_intro();
+        assert_eq!(g.player, 0);
+        g.video = None;
+        assert!(g.show_start_page());
+        g.escape();
+        assert_eq!(g.menus.page, PAGE_MAIN);
+    }
+
     /// `Atlantis3.cfg`'s `Time` counters (@ 0x00408f80, @ 0x00452000):
     /// none counts before a player is chosen; then the chosen player's
     /// grows by the whole seconds played at each write, and choosing
