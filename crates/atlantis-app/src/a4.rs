@@ -203,7 +203,8 @@ struct Viewer {
     _audio: Option<cpal::Stream>,
     /// Set by the output when its device goes away (a headset unplugged):
     /// the default device is then opened again, or the mix goes on on the
-    /// game's clock ([`Viewer::output_lost`]).
+    /// game's clock ([`Viewer::output_lost`]). Never set in the browser.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     audio_lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// The game's script state (none in the menus).
     script: Option<Script>,

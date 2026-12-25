@@ -212,6 +212,7 @@ pub fn start(
     let render = render_setting();
     let viewer = Viewer {
         _audio: None,
+        audio_lost: Default::default(),
         game,
         script: None,
         front,
