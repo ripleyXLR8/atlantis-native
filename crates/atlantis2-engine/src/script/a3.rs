@@ -93,6 +93,15 @@ pub struct LoadData {
     pub camera: Option<[f32; 4]>,
 }
 
+/// The [`WAM_NAMES`] index of place `lower` (lower case, with `.wam`), −1
+/// when it is not there (@ 0x0044ba10).
+fn wam_index(lower: &str) -> i32 {
+    WAM_NAMES
+        .iter()
+        .position(|n| lower.strip_suffix(".wam") == Some(n))
+        .map_or(-1, |i| i as i32)
+}
+
 impl Script {
     /// Whether this is *Atlantis III*'s interpreter.
     pub fn is_a3(&self) -> bool {
@@ -944,11 +953,7 @@ impl Script {
         let Some(w) = self.world_slot("Changewam") else {
             return false;
         };
-        let index = WAM_NAMES
-            .iter()
-            .position(|n| lower.strip_suffix(".wam") == Some(n))
-            .map_or(-1, |i| i as i32);
-        self.set_flag(FLAG_WORLD_WAM + w, index);
+        self.set_flag(FLAG_WORLD_WAM + w, wam_index(&lower));
         true
     }
 
@@ -1011,6 +1016,16 @@ impl Script {
                 );
             }
             self.subjects.set_count(*perso, list.len() as i32);
+        }
+        // The loader's per-place set-up (@ 0x0045de18..0x0045de5a, on the
+        // name lower-cased @ 0x0045dd39): the interdimension's is
+        // 0x0044f9c0, flag 897 := 1, so its first view entry sets the
+        // puzzle up again. The loader does not call
+        // `Interp_SetInterdimFlag` (0x0044b910): other places keep the
+        // file's value.
+        let lower = d.wam.to_ascii_lowercase();
+        if lower == "interdim.wam" {
+            self.set_flag(FLAG_INTERDIM, 1);
         }
         let cmds = host.wam_commands(&d.wam, &self.flags);
         for c in cmds {

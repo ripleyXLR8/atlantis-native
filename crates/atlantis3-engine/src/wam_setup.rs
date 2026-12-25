@@ -11,7 +11,10 @@
 //! @ 0x004502b0) and the magus's palace (`pmagi.wam`, @ 0x00450510).
 //! `couloir`, `rhea` and `tourmagi` call an empty function (0x0045fda0);
 //! `interdim`'s (@ 0x0044f9c0) only sets the interdimension flag
-//! (0x0077d2f0), which `CHANGEWAM` sets anyway (0x0044b910): no command.
+//! (0x0077d2f0): no command. `CHANGEWAM` sets that flag anyway
+//! (0x0044b910); the save loader, which runs these functions too
+//! (@ 0x0045de18..0x0045de5a) but not 0x0044b910, sets it in
+//! `Script::load_a3`.
 
 /// The commands for place `wam` (any case, with `.wam`) under `flags`.
 pub fn commands(wam: &str, flags: &[i32]) -> Vec<String> {

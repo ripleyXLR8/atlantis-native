@@ -4,6 +4,7 @@
 //!
 //! Needs the game: `ATLANTIS3_DATA` = the installed folder.
 
+use atlantis2_engine::script::a3::LoadData;
 use atlantis2_engine::script::{Host, Script, RESUME_NOTHING};
 use atlantis3_data::A3Files;
 
@@ -78,4 +79,34 @@ fn command_cinema_resume_point_is_not_chapter_text() {
     s.interrupt_lock();
     s.close_interrupt(&mut h);
     assert_eq!(s.flags[100], 0, "the chapter's /INIT did not run again");
+}
+
+fn load_data(wam: &str, monde: i32, flags: Vec<(i32, i32)>) -> LoadData {
+    LoadData {
+        current_cd: 1,
+        wam: wam.to_string(),
+        monde,
+        vue: 1,
+        chapter: 0,
+        flags,
+        objects: Vec::new(),
+        subjects: Vec::new(),
+        camera: None,
+    }
+}
+
+/// Finding 2: the loader's per-place set-up for `interdim.wam`
+/// (@ 0x0045de18..0x0045de5a → 0x0044f9c0) sets flag 897, so the first
+/// view entry runs `PuzzleInterdim_Init` again; a save never holds it
+/// (the entry clears it).
+#[test]
+fn load_in_the_interdimension_sets_its_flag() {
+    let Some((mut s, mut h)) = script("#\n/INIT\n/FININIT\n") else {
+        return;
+    };
+    assert!(s.load_a3(&mut h, &load_data("Interdim.wam", 5, vec![(26, 1)])));
+    assert_eq!(s.flags[897], 1);
+    // Elsewhere the file's value stays (no 0x0044b910 in the loader).
+    assert!(s.load_a3(&mut h, &load_data("Hoggar.wam", 1, vec![(897, 1)])));
+    assert_eq!(s.flags[897], 1);
 }
