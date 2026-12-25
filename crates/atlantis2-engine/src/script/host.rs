@@ -389,6 +389,12 @@ pub trait Host {
     /// opened (`spr\<name>`) or closed.
     fn spr_plein_ecran_2004(&mut self, name: Option<&str>) {}
 
+    /// Whether the 2004 full-screen sprite's bank is open (its name
+    /// 0x0070c970 not empty).
+    fn spr_plein_ecran_open_2004(&self) -> bool {
+        false
+    }
+
     /// The 2004 view entry's `turn` (FUN_00442c80's second argument): 0
     /// while `VUEANGLES` enters its view, 1 otherwise.
     fn view_turn_2004(&mut self, turn: bool) {}

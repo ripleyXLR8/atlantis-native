@@ -78,17 +78,20 @@ impl Game {
         }
     }
 
-    /// The 2004 new game of the start page's player (FUN_00457850): back
-    /// to the game (FUN_00456ad0), then the chapter loaded and its `/INIT`
-    /// run (FUN_004a2640).
+    /// The 2004 new game of the start page's player (FUN_00457850): the
+    /// resets (@ 0x00457ae0..0x00457b51), back to the game (FUN_00456ad0
+    /// @ 0x00457b57, whose `Interp_CloseInterrupt(1)` resumes a waiting
+    /// section on the cleared state), then the chapter loaded and its
+    /// `/INIT` run (FUN_004a2640 @ 0x00457b5c).
     pub(super) fn new_game_at_2004(&mut self, chapter: i32) -> bool {
         self.video = None;
         self.film = None;
         self.film_cine = None;
         self.mode = Mode::Warp;
         let ok = self.with_script(|s, h| {
+            s.new_game_resets_2004(chapter);
             s.close_interrupt(h);
-            s.new_game_2004_at(h, chapter)
+            s.new_game_start_2004(h, chapter)
         });
         self.look_last = None;
         ok

@@ -189,8 +189,31 @@ impl Script {
     /// resets (FUN_004569e0 the flags and `GAMEOVER`, FUN_0043eb20 the
     /// dialog table). [`Script::new_game_2004`] is player 1's.
     pub fn new_game_2004_at(&mut self, host: &mut dyn Host, chapter: i32) -> bool {
-        self.subjects.reset_a3();
+        self.new_game_resets_2004(chapter);
+        self.new_game_start_2004(host, chapter)
+    }
+
+    /// The resets a click on a player of the 2004 start page or on a save
+    /// of the load page makes before the loader or the new game
+    /// (atlantis4-cd-en-3022848 @ 0x004579d2..0x004579e1, @ 0x0045924e..
+    /// 0x00459265): FUN_004569e0 (the 0x800 flags @ 0x0070dbdc and
+    /// `GAMEOVER` := 0), FUN_0042b960 (the object list emptied), FUN_0043eb20
+    /// (the dialog table reset). The loader itself clears nothing of these
+    /// before the chapter's `/INIT` (FUN_00451210 @ 0x00461cce).
+    pub fn pre_load_resets_2004(&mut self) {
+        self.flags.iter_mut().for_each(|f| *f = 0);
+        self.set_var_a3("GAMEOVER", 0);
         self.bag.clear();
+        self.subjects.reset_a3();
+    }
+
+    /// The 2004 new game's resets (@ 0x00457ae0..0x00457b51), before it
+    /// goes back to the game (FUN_00456ad0 @ 0x00457b57): the bag and the
+    /// dialog table (the click's), the hide table, the 300 variables, the
+    /// 0x800 flags, `LIMITEANGLEWARPY` 50, `LIMITEANGLEWARPX` −1, `CHAPTER`
+    /// and the chapter (0x0070fbf8).
+    pub fn new_game_resets_2004(&mut self, chapter: i32) {
+        self.pre_load_resets_2004();
         self.shown.clear();
         self.vars.iter_mut().for_each(|v| *v = 0);
         self.flags.iter_mut().for_each(|f| *f = 0);
@@ -199,6 +222,11 @@ impl Script {
         self.vars[k.limiteanglewarpx] = -1;
         self.vars[k.chapter] = chapter;
         self.chapter = chapter;
+    }
+
+    /// The 2004 new game's end (FUN_004a2640 @ 0x00457b5c): the chapter
+    /// loaded and its `/INIT` run.
+    pub fn new_game_start_2004(&mut self, host: &mut dyn Host, chapter: i32) -> bool {
         if !self.load_chapter(host, chapter) {
             self.fail("Fichier scenar non trouve".into());
             return false;
@@ -911,6 +939,7 @@ impl Script {
         self.wam = name.as_bytes().to_vec();
         self.current_view = None;
         if self.evolution_2004 {
+            self.place_loaded_2004(host);
             // atlantis4-cd-en-3022848 @ 0x0044ca69..0x0044cb33: the place
             // loaded (FUN_00441a50), the world only checked for the log
             // "Vous vous foutez de moi ? - Changewam" (0x0070d3f4, 1 from
@@ -939,6 +968,18 @@ impl Script {
         true
     }
 
+    /// The end of the 2004 place load FUN_00441a50 (atlantis4-cd-en-3022848
+    /// @ 0x00441d0c..0x00441d99), used by `CHANGEWAM`, the loader and a new
+    /// game's `changewam=cabine.wam`: with the full-screen sprite's bank
+    /// open (its name 0x0070c970 `!=` "", FUN_00449470), `SPRPLEINECRAN`
+    /// := 0, the bank closed (FUN_00436970) and its name emptied.
+    fn place_loaded_2004(&mut self, host: &mut dyn Host) {
+        if host.spr_plein_ecran_open_2004() {
+            self.set_var_a3("SPRPLEINECRAN", 0);
+            host.spr_plein_ecran_2004(None);
+        }
+    }
+
     /// The loader of a save (atlantis3-gog-fr-3473408 @ 0x0045b750), the
     /// script side, in its order: `(changecd=..)`, the place loaded
     /// (`AtlWam_Load` @ 0x0043eb00, without its commands), `(monde=..)`,
@@ -955,6 +996,7 @@ impl Script {
         }
         self.wam = d.wam.as_bytes().to_vec();
         self.current_view = None;
+        self.place_loaded_2004(host);
         self.run_command(host, format!("(monde={})", d.monde).as_bytes());
         let previous = self.chapter;
         self.flags.iter_mut().for_each(|f| *f = 0);
@@ -1045,6 +1087,7 @@ impl Script {
         }
         self.wam = d.wam.as_bytes().to_vec();
         self.current_view = None;
+        self.place_loaded_2004(host);
         self.run_command(host, format!("(monde={})", d.monde).as_bytes());
         self.previous_chapter = self.chapter;
         // @ 0x00461b57: the chapter (0x0070fbf8) := the file's, then

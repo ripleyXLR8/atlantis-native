@@ -588,11 +588,11 @@ impl Page {
                 }
             }
             if let Some(s) = sound.filter(|s| !s.is_empty()) {
-                out.push(Event::Command(if self.evolution {
-                    play_sound_2004(&s)
+                out.push(if self.evolution {
+                    Event::ClickSound2004(s)
                 } else {
-                    play_sound(&s)
-                }));
+                    Event::Command(play_sound(&s))
+                });
             }
             return Some(k);
         }
@@ -836,17 +836,6 @@ impl Page {
     }
 }
 
-/// The 2004 click sound (FUN_00426e40 @ 0x004272f4..0x004273e7): the
-/// element's `soundOnClickUp` name looked up in `#SONS#`
-/// (`DefName_GetIdName(5, ..)`), its file under `sfx\` loaded and played
-/// as the script's `PLAYSOUND=` does: the command `(PLAYSOUND=<name>)`.
-fn play_sound_2004(v: &[u8]) -> Vec<u8> {
-    let mut s = b"(PLAYSOUND=".to_vec();
-    s.extend_from_slice(v);
-    s.push(b')');
-    s
-}
-
 /// `(PlaySound = v)` (@ 0x00426945, format 0x00716dd0).
 fn play_sound(v: &[u8]) -> Vec<u8> {
     let mut s = b"(PlaySound = ".to_vec();
@@ -964,6 +953,14 @@ pub enum Event {
     NewGameAt(i32),
     /// The flags and the bag reset then the loader (@ 0x0045b750).
     Load(String),
+    /// The 2004 click sound (atlantis4-cd-en-3022848 FUN_00426e40
+    /// @ 0x004272f4..0x004273e7): the element's `soundOnClickUp` name looked
+    /// up in `#SONS#` (FUN_00466f70), its file under `sfx\` loaded
+    /// (`AtlSound_LoadSfx(path, 0, 0, 0)` FUN_0042ef10 @ 0x00427351) and
+    /// played (FUN_0042f6d0 @ 0x004273e7) as `PLAYSOUND=` does, but
+    /// directly: not through `RunOneCommand`, so it is never queued behind
+    /// a waiting section.
+    ClickSound2004(Vec<u8>),
     /// The save writer (@ 0x00459ee0), thumbnails included.
     Save(String),
     /// Back to the game (@ 0x00451280, loop mode 3).

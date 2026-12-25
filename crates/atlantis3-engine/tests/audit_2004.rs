@@ -185,6 +185,82 @@ fn credits_then_escape() {
     assert!(g.credits_escape());
 }
 
+/// The game's end credits (`CREDITS` = 1) end by themselves at the wrap
+/// to `PAGE0` (atlantis4-cd-en-3022848 FUN_0045c7f0 @ 0x0045c983..
+/// 0x0045ca6c): `CREDITS` 0, the start page, the waiting section goes on.
+/// A click before the first turn is not taken (@ 0x0042e2ea..0x0042e30c);
+/// with another value the credits loop.
+#[test]
+fn credits_end_at_the_wrap() {
+    let Some((mut g, mut t)) = cabin() else {
+        return;
+    };
+    let text = b"/INIT\r\n/FININIT\r\n\r\n/001\r\n/con(flag5=0)\r\n/set(credits=1)\r\n\
+                 /set(flag5=1)\r\n/000\r\n";
+    assert!(g.script_mut().unwrap().set_chapter_text(text));
+    g.ctrl_scenar_in();
+    assert!(g.credits().is_some(), "the credits page");
+    let pages = {
+        let c = g.credits().unwrap();
+        c.items
+            .iter()
+            .filter(|it| it.el.nomref.starts_with(b"PAGE"))
+            .count()
+    };
+    assert!(pages > 1, "{pages} pages");
+    // A click on the first page: ignored.
+    g.click();
+    g.step(t + 0.01);
+    t += 0.01;
+    assert_eq!(g.credits().unwrap().turns, 0, "no turn on a first click");
+    // Every page shown once, then the wrap ends the credits.
+    let mut secs = 0.0;
+    while g.credits().is_some() {
+        assert!(secs < pages as f64 * 3.2 + 1.0, "the credits never end");
+        run(&mut g, &mut t, 0.5);
+        secs += 0.5;
+    }
+    assert!(secs > (pages - 1) as f64 * 3.0, "{secs} s");
+    assert_eq!(var(&g, "CREDITS"), 0);
+    assert_eq!(g.menu_page().map(|p| p.0), Some(0), "the start page");
+    assert_eq!(flag(&g, 5), 1, "the section went on");
+    // Another value: the credits loop.
+    g.run_command("(credits=2)");
+    run(&mut g, &mut t, pages as f64 * 3.2 + 4.0);
+    assert!(g.credits().is_some(), "the credits loop");
+}
+
+/// The credits' text box (atlantis4-cd-en-3022848 FUN_0045cc20
+/// @ 0x0045cd0b..0x0045cd57): top 0, left 0, right `ftol`(W · 0.6)
+/// (the double @ 0x006994c0), bottom H; Atlantis III's start
+/// (@ 0x0045778e, @ 0x004577c3) had left 0.4 W and bottom 0.8 H.
+#[test]
+fn credits_text_box() {
+    let Some((mut g, t)) = cabin() else {
+        return;
+    };
+    g.run_command("(credits=1)");
+    g.step(t + 0.04);
+    let (w, h) = (g.width() as i32, g.height() as i32);
+    let right = (f64::from(w) * 0.6) as i32;
+    let c = g.credits().expect("the credits page");
+    for it in &c.items {
+        assert_eq!(
+            it.text_box,
+            [0, 0, right, h],
+            "{}",
+            String::from_utf8_lossy(&it.el.nomref)
+        );
+    }
+    assert!(!c.prints.is_empty(), "PAGE0's text");
+    for p in &c.prints {
+        assert_eq!(
+            (p.zone.ml, p.zone.mr, p.zone.mt, p.zone.mb),
+            (0, w - right, 0, 0)
+        );
+    }
+}
+
 /// `GOTOFRAMEPERSO=NAME,VAR` (@ 0x0044fd8c..0x0044fd9b): `atol` 0 and not
 /// `0`: the frame is the variable's value (chapi025 `ANIM_GARDE8`).
 #[test]
@@ -280,6 +356,31 @@ fn the_loader_clears_followers_and_pitching() {
     assert!(g.load_save_text(&name, data));
     assert!(g.followers_2004().is_empty());
     assert!(!g.ship().on);
+}
+
+/// The place load FUN_00441a50 (`CHANGEWAM`, the loader, a new game's
+/// `changewam=cabine.wam`) closes the full-screen sprite's bank and sets
+/// `SPRPLEINECRAN` to 0 (atlantis4-cd-en-3022848 @ 0x00441d0c..0x00441d99):
+/// chapter 27's sack does not stay over a loaded game.
+#[test]
+fn the_place_load_closes_the_full_screen_sprite() {
+    let Some((mut g, _)) = cabin() else { return };
+    let name = g.quick_save_now(1);
+    let data = g.saved(&name).unwrap().to_vec();
+    let open = |g: &mut Game| {
+        g.run_command("(sprpleinecran=sac.spr)");
+        assert_eq!(g.spr_plein_ecran_2004(), Some("sac.spr"));
+    };
+    open(&mut g);
+    g.run_command("(changewam=cabine.wam)");
+    assert_eq!(g.spr_plein_ecran_2004(), None, "CHANGEWAM");
+    open(&mut g);
+    assert!(g.load_save_text(&name, data));
+    assert_eq!(g.spr_plein_ecran_2004(), None, "the loader");
+    open(&mut g);
+    assert!(g.new_game());
+    assert_eq!(g.spr_plein_ecran_2004(), None, "a new game");
+    assert_eq!(var(&g, "SPRPLEINECRAN"), 0);
 }
 
 /// A new game clears the hide table (0x006fcc18, its count 0x006ffc18

@@ -1,0 +1,915 @@
+# The story between the player's saves, found by checkpoints_explore
+# (ATLANTIS4_SAVES_2004). FROM <n>: game1_<n>.sav loaded, then the
+# actions; EXPECT: the chapter reached, or the credits.
+
+FROM 2
+# by hand: the helmet (knife, then the console), chapi006 /006../011
+GO 10
+GO 13
+HAND COUTEAU
+OBJ PORTE_CASQUE_FERME
+OBJ CASQUE_LIMULE
+OBJ CASQUE_LIMULE
+GO 10
+GO 11
+HAND CASQUE_LIMULE
+ZONE ZONE_CONSOLE_LIMULE
+OBJ CONSOLE_LIMULE
+EXPECT CHAPTER=7
+
+FROM 3
+# chapter 7 place ("c17int.wam", Some(8))
+ZONE PORTE_BULLE
+# chapter 7 place ("c17int.wam", Some(8))
+ZONE PORTE_BULLE
+# chapter 7 place ("c17int.wam", Some(2))
+GO 2
+OBJ CASQUE_C17
+# chapter 7 place ("c17int.wam", Some(2))
+OBJ CASQUE_C17
+WAIT 30
+EXPECT CHAPTER=8
+
+FROM 4
+# chapter 8 place ("c17ext.wam", Some(1))
+GO 10
+# chapter 8 place ("c17ext.wam", Some(2))
+GO 8
+GO 2
+# chapter 8 place ("c17ext.wam", Some(4))
+GO 3
+GO 4
+# chapter 8 place ("c17ext.wam", Some(3))
+GO 3
+GO 4
+GO 5
+GO 99
+EXPECT CHAPTER=10
+
+FROM 6
+# chapter 10 place ("village.wam", Some(11))
+GO 11
+# chapter 10 place ("village.wam", Some(9))
+GO 9
+OBJ GAMEBOY
+# chapter 10 place ("village.wam", Some(9))
+ZONE STATUT_COSMO
+# chapter 10 place ("village.wam", Some(9))
+ZONE STATUT_ENNA
+# chapter 10 place ("village.wam", Some(9))
+ZONE STATUT_KAMA
+# chapter 10 place ("village.wam", Some(9))
+ZONE STATUT_SAMA
+# chapter 10 place ("village.wam", Some(9))
+ZONE STATUT_ZANAT
+# chapter 11 place ("foret_miranda.wam", Some(1))
+GO 13
+GO 14
+GO 15
+GO 99
+# chapter 11 place ("foret_miranda.wam", Some(2))
+GO 2
+# chapter 11 place ("foret_miranda.wam", Some(3))
+GO 3
+# chapter 11 place ("foret_miranda.wam", Some(4))
+GO 4
+# chapter 11 place ("foret_miranda.wam", Some(5))
+GO 5
+# chapter 11 place ("foret_miranda.wam", Some(5))
+OBJ HIBOU
+# chapter 11 place ("foret_miranda.wam", Some(4))
+GO 4
+# chapter 11 place ("foret_miranda.wam", Some(1))
+WAIT 30
+# chapter 11 place ("foret_miranda.wam", Some(1))
+GO 98
+# chapter 11 place ("foret_miranda.wam", Some(2))
+GO 2
+GO 3
+GO 2
+# chapter 11 place ("foret_miranda.wam", Some(9))
+GO 6
+GO 7
+GO 8
+GO 9
+# chapter 11 place ("foret_miranda.wam", Some(1))
+GO 8
+# chapter 11 place ("foret_miranda.wam", Some(1))
+GO 2
+GO 3
+GO 4
+GO 5
+GO 4
+# chapter 11 place ("foret_miranda.wam", Some(5))
+GO 2
+GO 3
+GO 4
+GO 5
+WAIT 30
+# chapter 11 place ("foret_miranda.wam", Some(32))
+GO 4
+GO 3
+GO 2
+GO 6
+GO 7
+GO 24
+GO 25
+GO 26
+GO 29
+GO 30
+GO 31
+GO 32
+OBJ BATON
+# chapter 11 place ("foret_miranda.wam", Some(8))
+GO 31
+GO 2
+GO 6
+GO 7
+GO 8
+GO 9
+WAIT 30
+GO 8
+# chapter 11 place ("foret_miranda.wam", Some(11))
+GO 9
+GO 10
+GO 11
+# chapter 11 place ("foret_miranda.wam", Some(10))
+GO 10
+# chapter 11 place ("foret_miranda.wam", Some(20))
+GO 11
+GO 12
+GO 14
+GO 15
+GO 16
+GO 17
+GO 18
+GO 19
+GO 20
+# chapter 11 place ("foret_miranda.wam", Some(19))
+GO 19
+# chapter 11 place ("foret_miranda.wam", Some(21))
+GO 20
+GO 21
+GO 99
+EXPECT CHAPTER=12
+
+FROM 9
+GO 12
+GO 98
+EXPECT CHAPTER=13
+
+FROM 10
+# chapter 13 place ("miranda2.wam", Some(17))
+GO 6
+GO 8
+GO 9
+GO 10
+GO 16
+GO 17
+PERSO PLANTE_CARNIVORE
+# chapter 13 place ("miranda2.wam", Some(17))
+GO 18
+# chapter 13 place ("miranda2.wam", Some(17))
+HAND BRANCHE
+PERSO PLANTE_CARNIVORE
+GO 18
+GO 20
+EXPECT CHAPTER=14
+
+FROM 11
+# chapter 11 place ("foret_miranda.wam", Some(3))
+GO 3
+# chapter 11 place ("foret_miranda.wam", Some(4))
+GO 4
+# chapter 11 place ("foret_miranda.wam", Some(2))
+GO 3
+GO 2
+# chapter 11 place ("foret_miranda.wam", Some(2))
+GO 6
+# chapter 11 place ("foret_miranda.wam", Some(3))
+GO 3
+GO 2
+GO 1
+GO 98
+EXPECT CHAPTER=110
+
+FROM 12
+GO 99
+EXPECT CHAPTER=11
+
+FROM 13
+# by hand: the timed escape, chapi015 /001../013: the prisoner film at
+# view 2, the guards' subjects 6 s after view 3 (/005), a guard asked
+# (/006: flag64, 17 s before they leave), Lani asked about the guards
+# (/010: her film, Miranda arrives, /005 after 9 s), then any way out of
+# view 3 (/013: chapter 16)
+GO 2
+GO 3
+WAIT 8
+PERSO GARDIEN4
+SUBJECT GARDIENS
+PERSO LANI
+SUBJECT GARDIENS
+WAIT 12
+GO 4
+EXPECT CHAPTER=16
+
+FROM 21
+# by hand: the tree, chapi016 /014 (the key on the trunk), /011 (into
+# the tree: chapter 17); chapi017 /008, /009, /011, /015 (pulley 1 on
+# the slab, pulley 2 on the ring, the rope, the rope pulled), /005
+# (down the hole: chapter 18)
+HAND CLE_ARBRE
+ZONE ZONE_ARBRE
+GO 51
+HAND POULIE1
+OBJ DALLE_ARBRE
+HAND POULIE2
+ZONE ZONE_ANNEAU
+HAND CORDE_FORET
+OBJ DALLE_ARBRE
+OBJ CORDE_ARBRE
+GO 99
+EXPECT CHAPTER=18
+
+FROM 22
+# by hand: the ropes and stones, chapi018: a stone thrown (/001), the
+# monster turned to it at time1 > 4 (/023) and the throw allowed again at
+# time1 > 6 (/026): view 2 left between (/007), view 3 left before
+# time1 > 10 (/028); the hanger pulled up at view 5 (/010) and ridden
+# (/012), the travel film clicked between its frames 100 and 130 (/030,
+# /032: view 6), then out at view 10 (/009: chapter 19)
+GO 2
+OBJ TAS_CAILLOUX
+HAND TAS_CAILLOUX
+ZONE ZONE_JET1
+WAIT 5
+GO 3
+GO 4
+GO 5
+ZONE CORDE_RAPPEL1
+FILMCLICK 115
+OBJ CINTRE1_HAUT
+GO 7
+GO 8
+GO 10
+GO 98
+EXPECT CHAPTER=19
+
+FROM 23
+# chapter 19 place ("chel.wam", Some(1))
+GO 99
+GO 2
+GO 17
+GO 16
+EXPECT CHAPTER=20
+
+FROM 24
+# chapter 21 place ("BlocExt.wam", Some(3))
+GO 2
+GO 3
+# chapter 21 place ("BlocExt.wam", Some(3))
+OBJ BOUTON_BLOC
+# chapter 22 place ("blocInt.wam", Some(1))
+GO 99
+# chapter 22 place ("blocInt.wam", Some(1))
+OBJ BOUTON_ENTREE
+# chapter 22 place ("blocInt.wam", Some(2))
+GO 2
+# chapter 22 place ("blocInt.wam", Some(9))
+GO 5
+GO 6
+GO 7
+GO 9
+OBJ BOUTON_SIEGE
+EXPECT CHAPTER=23
+
+FROM 25
+# by hand: Lani asked about Chel (chapi023 /002), then the exit
+GO 12
+GO 11
+PERSO LANI_SIEGE_OUT
+PERSO LANI_SIEGE
+SUBJECT CHEL
+GO 15
+GO 17
+OBJ BOUTON_SORTIE
+GO 98
+EXPECT CHAPTER=21
+
+FROM 26
+GO 16
+EXPECT CHAPTER=19
+
+FROM 27
+GO 18
+EXPECT CHAPTER=20
+
+FROM 31
+# by hand: the guard, chapi025 /034: the log taken at view 14 (a move
+# empties the hand, FUN_00450d80 @ 0x00450e4a), the guard knocked out;
+# back to 13 before time2 > 10 (/035, /039), then 12, 11, 17 (/033 needs
+# GARDE_ASSOME) and 18 (/040: chapter 26)
+GO 14
+HAND AERORONDINW16
+PERSO AEROGARDEW14
+GO 13
+GO 12
+GO 11
+GO 17
+GO 18
+EXPECT CHAPTER=26
+
+FROM 34
+# by hand: the crate carried to the depot zone
+GO 24
+OBJ AEROCAISSEW24
+GO 23
+GO 22
+GO 21
+GO 25
+HAND AEROCAISSEW24
+ZONE ZONE_DEPOT_CAISSE
+OBJ AEROCAISSEW25
+EXPECT CHAPTER=27
+
+FROM 39
+# chapter 27 place ("hangar.wam", Some(25))
+GO 25
+# chapter 27 place ("hangar.wam", Some(1))
+GO 22
+GO 25
+# chapter 27 place ("hangar.wam", Some(2))
+ZONE SORTIE_CAISSE
+# chapter 27 place ("hangar.wam", Some(2))
+WAIT 5
+# chapter 27 place ("hangar.wam", Some(2))
+WAIT 5
+# chapter 27 place ("hangar.wam", Some(2))
+WAIT 30
+# chapter 27 place ("hangar.wam", Some(1))
+GO 3
+GO 4
+WAIT 30
+# chapter 27 place ("hangar.wam", Some(5))
+ZONE SORTIE_CAISSE
+GO 3
+WAIT 5
+GO 4
+GO 5
+OBJ SAC_LIVRAISON
+# chapter 27 place ("hangar.wam", Some(8))
+GO 6
+GO 7
+GO 8
+# chapter 27 place ("hangar.wam", Some(7))
+GO 7
+# chapter 27 place ("hangar.wam", Some(14))
+GO 8
+GO 9
+GO 10
+GO 11
+GO 12
+GO 13
+GO 14
+# chapter 27 place ("hangar.wam", Some(15))
+GO 15
+# chapter 27 place ("hangar.wam", Some(26))
+GO 16
+GO 17
+GO 19
+GO 24
+GO 26
+# chapter 27 place ("hangar.wam", Some(1))
+GO 24
+# chapter 27 place ("hangar.wam", Some(7))
+ZONE SORTIE_CAISSE
+GO 3
+WAIT 5
+GO 4
+GO 6
+GO 7
+# chapter 27 place ("hangar.wam", Some(8))
+GO 8
+GO 9
+GO 10
+GO 11
+GO 12
+GO 13
+GO 14
+GO 15
+GO 16
+GO 17
+GO 19
+GO 24
+GO 26
+GO 27
+GO 28
+GO 29
+EXPECT CHAPTER=28
+
+FROM 41
+# by hand: the code 4411 (chapi028 /011)
+OBJ DIGICODE_4
+OBJ DIGICODE_4
+OBJ DIGICODE_1
+OBJ DIGICODE_1
+OBJ DIGICODE_OK
+GO 30
+EXPECT CHAPTER=29
+
+FROM 42
+GO 8
+EXPECT CHAPTER=31
+
+FROM 43
+# chapter 32 place ("cosmo.wam", Some(9))
+GO 8
+GO 9
+# chapter 31 place ("cosmo.wam", Some(8))
+GO 8
+# chapter 31 place ("cosmo.wam", Some(5))
+GO 6
+GO 5
+OBJ LIVRE
+# chapter 31 place ("cosmo.wam", Some(8))
+GO 8
+GO 9
+GO 8
+# chapter 30 place ("jardin.wam", Some(58))
+GO 6
+GO 7
+GO 1
+GO 99
+# chapter 31 place ("cosmo.wam", Some(1))
+GO 99
+GO 99
+GO 57
+GO 56
+GO 55
+GO 54
+GO 53
+GO 52
+GO 51
+GO 50
+GO 5
+GO 1
+GO 6
+GO 7
+EXPECT CHAPTER=33
+
+FROM 45
+# chapter 33 place ("reunion.wam", Some(2))
+PERSO ENNA_REUNION
+# chapter 33 place ("reunion.wam", Some(2))
+PERSO KAMA_REUNION
+# chapter 33 place ("reunion.wam", Some(2))
+PERSO SAMA_REUNION
+GO 1
+GO 99
+EXPECT CHAPTER=30
+
+FROM 47
+# chapter 40 place ("sallecanon.wam", Some(4))
+ZONE COLONNE_FEU_ZONE
+# chapter 40 place ("sallecanon.wam", Some(4))
+ZONE ZONE_BOUTON_CANON
+# chapter 40 place ("sallecanon.wam", Some(3))
+GO 3
+# chapter 40 place ("sallecanon.wam", Some(4))
+GO 4
+GO 3
+GO 2
+GO 1
+GO 9
+EXPECT CHAPTER=29
+
+FROM 48
+# chapter 38 place ("kama.wam", Some(11))
+GO 12
+GO 11
+ZONE ZONE_STATUE_KAMA
+# chapter 38 place ("kama.wam", Some(6))
+GO 10
+GO 7
+GO 6
+PERSO SERVITEUR3_KAMA
+# chapter 38 place ("kama.wam", Some(8))
+GO 8
+PERSO SERVITEUR2_KAMA
+GO 3
+GO 2
+GO 1
+GO 99
+EXPECT CHAPTER=30
+
+FROM 49
+# chapter 36 place ("sama.wam", Some(6))
+GO 3
+GO 6
+GO 7
+# chapter 36 place ("sama.wam", Some(1))
+GO 3
+GO 2
+GO 1
+PERSO SERVITEUR2_SAMA
+GO 99
+EXPECT CHAPTER=30
+
+FROM 51
+GO 5
+GO 8
+GO 9
+EXPECT CHAPTER=32
+
+FROM 53
+# chapter 38 place ("kama.wam", Some(6))
+GO 10
+GO 7
+GO 6
+PERSO SERVITEUR3_KAMA
+# chapter 38 place ("kama.wam", Some(8))
+GO 8
+PERSO SERVITEUR2_KAMA
+GO 3
+GO 2
+GO 1
+GO 99
+EXPECT CHAPTER=30
+
+FROM 54
+GO 16
+GO 15
+GO 9
+GO 10
+GO 14
+GO 99
+EXPECT CHAPTER=33
+
+FROM 56
+# chapter 36 place ("sama.wam", Some(4))
+GO 7
+GO 6
+GO 5
+GO 4
+PERSO SAMA_CHAMBRE
+GO 2
+GO 1
+GO 99
+EXPECT CHAPTER=30
+
+FROM 57
+GO 98
+EXPECT CHAPTER=41
+
+FROM 59
+# chapter 41 place ("labo.wam", Some(4))
+GO 4
+# chapter 41 place ("labo.wam", Some(5))
+GO 5
+# chapter 41 place ("labo.wam", Some(4))
+GO 4
+# chapter 41 place ("labo.wam", Some(1))
+GO 5
+GO 6
+GO 1
+GO 99
+EXPECT CHAPTER=35
+
+FROM 60
+# chapter 33 place ("reunion.wam", Some(6))
+GO 6
+# chapter 33 place ("reunion.wam", Some(1))
+WAIT 30
+# chapter 33 place ("reunion.wam", Some(1))
+GO 99
+# chapter 33 place ("reunion.wam", Some(7))
+GO 2
+GO 10
+GO 9
+GO 8
+GO 7
+HAND CRISTAL_BLEU
+ZONE ZONE_OEIL_CRISTAL
+GO 6
+GO 11
+GO 12
+EXPECT CHAPTER=42
+
+FROM 61
+GO 12
+GO 99
+EXPECT CHAPTER=33
+
+FROM 62
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_1
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_1
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_1
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_2
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_2
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_2
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_3
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_3
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_3
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_4
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_4
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_4
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_5
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_5
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_5
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_6
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_6
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_6
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_7
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_7
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_7
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_8
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_8
+# chapter 43 place ("atlantis.wam", Some(29))
+ZONE ZONE_ETOILE_2
+# chapter 47 place ("atlantis.wam", Some(30))
+GO 30
+# chapter 43 place ("atlantis.wam", Some(29))
+GO 29
+# chapter 47 place ("atlantis.wam", Some(30))
+GO 30
+# chapter 43 place ("maison.wam", Some(1))
+GO 29
+GO 99
+# chapter 43 place ("atlantis.wam", Some(29))
+GO 29
+# chapter 44 place ("maison.wam", Some(12))
+GO 99
+GO 12
+# chapter 44 place ("maison.wam", Some(12))
+OBJ ROULEAU
+# chapter 44 place ("maison.wam", Some(12))
+OBJ ROULEAU
+# chapter 44 place ("maison.wam", Some(12))
+OBJ ROULEAU_SOL
+# chapter 43 place ("maison.wam", Some(2))
+GO 2
+# chapter 43 place ("maison.wam", Some(2))
+OBJ CARILLON
+# chapter 43 place ("maison.wam", Some(2))
+OBJ ROULEAU_ENTREE
+# chapter 43 place ("maison.wam", Some(2))
+OBJ ROULEAU_ENTREE
+GO 1
+GO 4
+EXPECT CHAPTER=45
+
+FROM 63
+# chapter 45 place ("maison.wam", Some(6))
+PERSO LEM_SALON
+# chapter 45 place ("maison.wam", Some(6))
+PERSO SITA_SALON
+# chapter 45 place ("maison.wam", Some(6))
+PERSO LEM_SALON
+# chapter 45 place ("maison.wam", Some(6))
+PERSO SITA_SALON
+# chapter 45 place ("maison.wam", Some(7))
+GO 7
+# chapter 45 place ("maison.wam", Some(6))
+GO 6
+# chapter 46 place ("maison.wam", Some(16))
+GO 7
+GO 16
+# chapter 45 place ("maison.wam", Some(7))
+GO 7
+# chapter 46 place ("maison.wam", Some(17))
+GO 16
+GO 17
+ZONE VAISSEAU_VOLANT
+# chapter 46 place ("maison.wam", Some(17))
+ZONE ZONE_VOLCAN
+# chapter 46 place ("maison.wam", Some(14))
+GO 14
+PERSO PANTHERE_DORMANTE
+GO 16
+GO 7
+GO 6
+GO 5
+GO 4
+GO 3
+EXPECT CHAPTER=43
+
+FROM 64
+# chapter 43 place ("maison.wam", Some(2))
+OBJ CARILLON
+# chapter 43 place ("maison.wam", Some(2))
+PERSO SITA_ENTREE
+# chapter 44 place ("maison.wam", Some(12))
+GO 12
+# chapter 43 place ("maison.wam", Some(2))
+GO 2
+# chapter 43 place ("atlantis.wam", Some(29))
+GO 1
+GO 29
+GO 30
+EXPECT CHAPTER=47
+
+FROM 65
+# chapter 47 place ("atlantis.wam", Some(37))
+ZONE ZONE_MAISON_GARDES
+GO 41
+GO 97
+EXPECT CHAPTER=49
+
+FROM 66
+# chapter 49 place ("gardes.wam", Some(21))
+OBJ FIGURINE_AMMU
+# chapter 49 place ("gardes.wam", Some(21))
+OBJ PLACARD_FERME
+# chapter 49 place ("gardes.wam", Some(21))
+OBJ PLACARD_FERME
+# chapter 47 place ("atlantis.wam", Some(41))
+GO 18
+GO 99
+# chapter 49 place ("gardes.wam", Some(18))
+GO 97
+# chapter 49 place ("gardes.wam", Some(23))
+GO 24
+GO 23
+ZONE OBJET_DECOR1
+# chapter 47 place ("atlantis.wam", Some(37))
+GO 24
+GO 18
+GO 99
+GO 37
+ZONE ZONE_MAISON_GARDES
+# chapter 47 place ("atlantis.wam", Some(38))
+GO 38
+ZONE ZONE_ARBRE_TANE
+# chapter 47 place ("atlantis.wam", Some(40))
+GO 39
+GO 40
+ZONE ZONE_TEMPLE
+# chapter 48 place ("proto.wam", Some(26))
+GO 98
+# chapter 48 place ("proto.wam", Some(26))
+OBJ FLAMME_PROTO
+# chapter 48 place ("proto.wam", Some(26))
+PERSO GA1_A
+# chapter 47 place ("atlantis.wam", Some(40))
+GO 99
+# chapter 48 place ("proto.wam", Some(26))
+GO 98
+OBJ FLAMME_PROTO
+# chapter 48 place ("proto.wam", Some(27))
+GO 27
+PERSO PRETRESSE_PROTO
+# chapter 48 place ("proto.wam", Some(27))
+PERSO PRETRESSE_PROTO
+# chapter 48 place ("proto.wam", Some(28))
+GO 28
+OBJ PROTO_ORDI
+GO 27
+GO 26
+GO 99
+GO 39
+GO 38
+GO 37
+GO 36
+GO 33
+GO 34
+EXPECT CHAPTER=51
+
+FROM 67
+# chapter 51 place ("atlantis.wam", Some(34))
+OBJ BUSTE_JARDIN_OUVERT
+# chapter 51 place ("atlantis.wam", Some(34))
+PERSO OISEAU_BUSTE
+# chapter 51 place ("atlantis.wam", Some(34))
+PERSO SITA_JARDIN34
+GO 33
+EXPECT CHAPTER=47
+
+FROM 68
+# chapter 47 place ("atlantis.wam", Some(38))
+ZONE ZONE_ARBRE_TANE
+# chapter 47 place ("atlantis.wam", Some(37))
+GO 37
+ZONE ZONE_MAISON_GARDES
+# chapter 49 place ("gardes.wam", Some(18))
+GO 41
+GO 97
+# chapter 47 place ("atlantis.wam", Some(41))
+GO 99
+# chapter 49 place ("gardes.wam", Some(21))
+GO 97
+GO 21
+OBJ FIGURINE_AMMU
+# chapter 49 place ("gardes.wam", Some(21))
+OBJ PLACARD_FERME
+# chapter 49 place ("gardes.wam", Some(21))
+OBJ PLACARD_FERME
+# chapter 49 place ("gardes.wam", Some(23))
+GO 18
+GO 24
+GO 23
+ZONE OBJET_DECOR1
+# chapter 51 place ("atlantis.wam", Some(34))
+GO 24
+GO 18
+GO 99
+GO 37
+GO 36
+GO 33
+GO 34
+# chapter 51 place ("atlantis.wam", Some(34))
+OBJ BUSTE_JARDIN_OUVERT
+# chapter 51 place ("atlantis.wam", Some(34))
+PERSO OISEAU_BUSTE
+# chapter 47 place ("atlantis.wam", Some(33))
+GO 33
+# chapter 47 place ("atlantis.wam", Some(32))
+GO 32
+ZONE ZONE_MAISON
+# chapter 47 place ("atlantis.wam", Some(31))
+GO 31
+ZONE ZONE_ILE_ATLANTIS
+# chapter 43 place ("atlantis.wam", Some(29))
+GO 30
+GO 29
+# chapter 47 place ("atlantis.wam", Some(30))
+GO 30
+# chapter 43 place ("maison.wam", Some(1))
+GO 29
+GO 99
+# chapter 43 place ("atlantis.wam", Some(29))
+GO 29
+# chapter 44 place ("maison.wam", Some(12))
+GO 99
+GO 12
+# chapter 43 place ("maison.wam", Some(2))
+GO 2
+# chapter 43 place ("maison.wam", Some(2))
+OBJ CARILLON
+# chapter 45 place ("maison.wam", Some(4))
+GO 1
+GO 4
+# chapter 43 place ("maison.wam", Some(3))
+GO 3
+# chapter 43 place ("maison.wam", Some(3))
+OBJ MODELE_REDUIT
+# chapter 43 place ("maison.wam", Some(2))
+GO 2
+# chapter 44 place ("maison.wam", Some(13))
+GO 12
+GO 13
+PERSO ENNAJ_CHAMBRE
+# chapter 46 place ("maison.wam", Some(16))
+GO 12
+GO 2
+GO 1
+GO 4
+GO 5
+GO 6
+GO 7
+GO 16
+# chapter 46 place ("maison.wam", Some(16))
+PERSO ENNAJ_QUAI
+# chapter 46 place ("maison.wam", Some(16))
+GO 7
+# chapter 46 place ("maison.wam", Some(17))
+GO 17
+ZONE VAISSEAU_VOLANT
+# chapter 46 place ("maison.wam", Some(17))
+ZONE ZONE_VOLCAN
+# chapter 46 place ("maison.wam", Some(14))
+GO 14
+PERSO LEM_QUAI
+# chapter 46 place ("maison.wam", Some(14))
+PERSO PANTHERE_DORMANTE
+# chapter 46 place ("maison.wam", Some(14))
+PERSO PRETRESSE_QUAI
+# chapter 46 place ("maison.wam", Some(14))
+PERSO SITA_QUAI
+# chapter 46 place ("maison.wam", Some(14))
+ZONE BOITE_PROTO_QUAI
+ZONE BOITE_PROTO_QUAI
+EXPECT CREDITS

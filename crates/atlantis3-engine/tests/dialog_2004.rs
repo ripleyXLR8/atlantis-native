@@ -430,3 +430,37 @@ fn without_an_output_a_line_lasts_its_voice() {
         t - start
     );
 }
+
+/// A light dialog's voice is one whole sample in the original (channel 7,
+/// `FSOUND_Sample_Load` @ 0x0046def3) that plays on while the light pass
+/// FUN_00476320 is skipped during a turn: the stream is fed every frame,
+/// so the voice does not run dry 0.5 s into a turn.
+#[test]
+fn a_light_voice_plays_on_during_a_turn() {
+    use atlantis3_engine::audio::CHANNEL_VOICE;
+    let Some((mut g, mut t)) = cabin() else {
+        return;
+    };
+    g.run_command("(dial=153,light)");
+    let (n, line, _, light) = g.dialog_2004().expect("the light dialog");
+    assert!(light);
+    let frames = voice_frames(&g, n, line);
+    let (yaw, _) = g.angles_deg();
+    g.run_command(&format!("(anglewarpx={})", (yaw as i32 + 180) % 360));
+    g.run_command("(INITRECALAGE=1)");
+    assert!(g.turning());
+    let secs = (frames as f64 / 44100.0 - 0.2).min(1.5);
+    assert!(secs > 0.8, "a voice of {frames} frames");
+    let start = t;
+    while t < start + secs {
+        t += 0.04;
+        g.step(t);
+        g.audio.play_silently(1764, 44100);
+        assert!(g.turning(), "the turn ended at {}", t - start);
+    }
+    let played = g.audio.played(CHANNEL_VOICE).expect("the voice's channel");
+    assert!(
+        played as f64 >= (secs - 0.1) * 44100.0,
+        "{played} frames played in {secs} s"
+    );
+}

@@ -1,7 +1,8 @@
 //! The credits: menu page 9, `i_credit` (`menu\desc\i_credit.atl` and
 //! the page texts of `loc\text\<lang>\i_credit.txt`), what the game's end
 //! (`EXIT`, @ 0x00449ceb) and the start page's `BT_QUIT` (@ 0x00452c38)
-//! show. A slide show that never ends: 31 text pages (`PAGE0`..`PAGE30`,
+//! show. A slide show that never ends (except at *Atlantis Evolution*'s
+//! 2004 game end, `end_credits_2004`): 31 text pages (`PAGE0`..`PAGE30`,
 //! each `link`ed to the next, `PAGE30` to `PAGE0`) over 10 full-screen
 //! pictures (`IMGFOND1`..`IMGFOND10`); a new text page when the picture's
 //! clock passes 3 s or on a click, a new picture every second page.
@@ -35,6 +36,10 @@ use crate::text::{FontId, Zone};
 /// @ 0x004577c3).
 const BOX_LEFT: f64 = 0.4;
 const BOX_BOTTOM: f64 = 0.8;
+/// *Atlantis Evolution*'s 2004 program: the text box's right edge, a
+/// fraction of the screen (the double @ 0x006994c0 = 0.6, read by
+/// FUN_0045cc20 @ 0x0045cd2e; atlantis4-cd-en-3022848).
+const BOX_RIGHT_2004: f64 = 0.6;
 /// A page's time (the double @ 0x007004f0, compared @ 0x0045746a: the
 /// page turns when the elapsed time is above it, strictly).
 const PAGE_TIME: f64 = 3.0;
@@ -101,6 +106,13 @@ pub struct Credits {
     pub prints: Vec<Print>,
     /// The configuration Escape wrote (`Datas\Atlantis3.cfg`, @ 0x00408f80).
     pub config: Option<Vec<u8>>,
+    /// *Atlantis Evolution*'s 2004 program: the page turns since the start
+    /// or the last wrap to `PAGE0` (atlantis4-cd-en-3022848 0x007129b8:
+    /// := 0 by the start FUN_0045cc20, + 1 a turn @ 0x0045c983..0x0045c998,
+    /// := 0 at a wrap with `CREDITS` ≠ 1 @ 0x0045ca79).
+    pub turns: u32,
+    /// *Atlantis Evolution*'s 2004 program (its start FUN_0045cc20).
+    evolution_2004: bool,
 }
 
 impl Credits {
@@ -157,6 +169,8 @@ impl Credits {
             draws: Vec::new(),
             prints: Vec::new(),
             config: None,
+            turns: 0,
+            evolution_2004: files.is_evolution_2004(),
         })
     }
 
@@ -179,11 +193,26 @@ impl Credits {
     }
 
     /// The start (@ 0x00457690) at the game's time `now`.
+    ///
+    /// *Atlantis Evolution*'s 2004 program (atlantis4-cd-en-3022848
+    /// FUN_0045cc20) is the same but for the text box (@ 0x0045cd0b..
+    /// 0x0045cd57): +0x80 and +0x84 := 0, +0x88 := `ftol`(W · 0.6)
+    /// (FUN_00411a10 = W, 0x00719de4), +0x8c := H (FUN_00411a20,
+    /// 0x00719de8): the texts in the screen's left 60 %, its whole height,
+    /// where Atlantis III puts them right of 0.4 W and above 0.8 H.
     fn start(&mut self, w: usize, h: usize, now: f64) {
         // Every element hidden, its font and its text box (@ 0x004576c4..
         // 0x004577e1; the font compare @ 0x00457724 is `!=`).
-        let left = (w as f64 * BOX_LEFT) as i32;
-        let bottom = (h as f64 * BOX_BOTTOM) as i32;
+        let text_box = if self.evolution_2004 {
+            [0, 0, (w as f64 * BOX_RIGHT_2004) as i32, h as i32]
+        } else {
+            [
+                0,
+                (w as f64 * BOX_LEFT) as i32,
+                w as i32,
+                (h as f64 * BOX_BOTTOM) as i32,
+            ]
+        };
         for it in &mut self.items {
             it.shown = false;
             it.el.font = if it.el.nomref != b"PAGE1" {
@@ -191,12 +220,13 @@ impl Credits {
             } else {
                 b"AtlFont_Titre".to_vec()
             };
-            it.text_box = [0, left, w as i32, bottom];
+            it.text_box = text_box;
         }
         // Slide 1 (@ 0x004577eb); `PAGE2`..`PAGE10`, `IMGFOND2`..
         // `IMGFOND10` hidden (already); `IMGFOND1` shown, its clock
         // started; `PAGE0` shown and current.
         self.slide = 1;
+        self.turns = 0;
         if let Some(k) = self.picture(1) {
             self.items[k].shown = true;
             self.items[k].restart(now);
@@ -272,7 +302,16 @@ impl Credits {
     /// current page hidden, its `link` shown and made current, every
     /// second time the picture n hidden and n + 1 shown (after 10, 1), and
     /// the picture's clock restarted.
-    fn turn(&mut self, now: f64, clicked: bool) {
+    ///
+    /// *Atlantis Evolution*'s 2004 program (atlantis4-cd-en-3022848
+    /// FUN_0045c7f0): after the link is made current the turns are counted
+    /// (@ 0x0045c983..0x0045c998) and the new page's name (+0x58) compared
+    /// with `PAGE0` (0x006b0658, `basic_string ==` 0x00449410 @ 0x0045c9ba).
+    /// At that wrap with `end_at_wrap` (`CREDITS` = 1, @ 0x0045ca01..
+    /// 0x0045ca18) the credits end: true, PAGE0 not shown, the picture
+    /// left (@ 0x0045ca74 jumps to the end). Without it the count restarts
+    /// (@ 0x0045ca79) and the slide show goes on.
+    fn turn(&mut self, now: f64, clicked: bool, end_at_wrap: bool) -> bool {
         let next = if self.slide + 1 > SLIDES {
             1
         } else {
@@ -281,24 +320,31 @@ impl Credits {
         let picture = self.picture(self.slide);
         if !clicked {
             let Some(p) = picture else {
-                return;
+                return false;
             };
             if self.items[p].elapsed(now) <= PAGE_TIME {
-                return;
+                return false;
             }
         }
         let Some(cur) = self.current else {
-            return;
+            return false;
         };
         self.items[cur].shown = false;
         let link = self.items[cur].el.link.clone().unwrap_or_default();
         let Some(page) = self.find(&link) else {
             log::warn!("credits: no page {}", String::from_utf8_lossy(&link));
             self.current = None;
-            return;
+            return false;
         };
-        self.items[page].shown = true;
         self.current = Some(page);
+        self.turns += 1;
+        if self.items[page].el.nomref == b"PAGE0" {
+            if end_at_wrap {
+                return true;
+            }
+            self.turns = 0;
+        }
+        self.items[page].shown = true;
         let mut clock = picture;
         if self.toggle {
             if let Some(p) = picture {
@@ -314,6 +360,7 @@ impl Credits {
         if let Some(k) = clock {
             self.items[k].restart(now);
         }
+        false
     }
 
     /// The texts of the shown elements with `text on` (@ 0x00426170 →
@@ -390,9 +437,22 @@ impl Game {
             return;
         };
         let (w, h) = (self.width, self.height);
-        let clicked = std::mem::take(&mut self.click) && c.clicked(self.pointer).is_some();
+        // *Atlantis Evolution*'s 2004 program: the game's end credits
+        // (`CREDITS` = 1) end at the wrap to `PAGE0`, and the mode-7 mouse
+        // handler takes no click while no page has turned yet
+        // (atlantis4-cd-en-3022848 @ 0x0042e2ea..0x0042e30c: 0x006e9fe8
+        // left unset when `CREDITS` = 1 and 0x007129b8 = 0).
+        let ending = self.files.is_evolution_2004()
+            && self.script.as_ref().and_then(|s| s.var("CREDITS")) == Some(1);
+        let mut clicked = std::mem::take(&mut self.click) && c.clicked(self.pointer).is_some();
+        if ending && c.turns == 0 {
+            clicked = false;
+        }
         c.draw(w, h);
-        c.turn(self.now, clicked);
+        if c.turn(self.now, clicked, ending) {
+            self.end_credits_2004();
+            return;
+        }
         self.screen.copy_from(&c.surface);
         let prints = c.texts(w, h);
         self.texts();
@@ -435,10 +495,7 @@ impl Game {
         if self.files.is_evolution_2004()
             && self.script.as_ref().and_then(|s| s.var("CREDITS")) == Some(1)
         {
-            self.set_var("CREDITS", 0);
-            self.credits = None;
-            self.menus.page = crate::menu::PAGE_START;
-            self.with_script(|s, h| s.close_interrupt(h));
+            self.end_credits_2004();
             return false;
         }
         let cfg = self.cfg_text();
@@ -447,5 +504,20 @@ impl Game {
         }
         self.quit = true;
         true
+    }
+
+    /// The end of the 2004 game's credits (`CREDITS` = 1), on Escape
+    /// (atlantis4-cd-en-3022848 @ 0x0042c94f..0x0042c9a1) or at the wrap to
+    /// `PAGE0` (@ 0x0045ca1a..0x0045ca6c): `CREDITS` := 0, the start page
+    /// (0x00712800 := 0; 0x007129ac := 0), the click flags cleared
+    /// (FUN_00456e30), then `Interp_CloseInterrupt(1)` (FUN_00452ef0): the
+    /// section that waited after `CREDITS=1` goes on.
+    fn end_credits_2004(&mut self) {
+        self.set_var("CREDITS", 0);
+        self.credits = None;
+        self.menus.page = crate::menu::PAGE_START;
+        self.click = false;
+        self.right_clicked = false;
+        self.with_script(|s, h| s.close_interrupt(h));
     }
 }

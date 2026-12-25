@@ -356,11 +356,23 @@ impl Game {
         for e in events {
             match e {
                 Event::Command(c) => self.run_command(&String::from_utf8_lossy(&c)),
+                Event::ClickSound2004(name) => {
+                    self.play_sound_2004_name(&String::from_utf8_lossy(&name))
+                }
                 Event::WriteCfg => self.write_cfg(),
                 Event::Exists(..) => {}
                 Event::Player(n) => {
                     self.player = n;
                     self.play_time_slot(n);
+                    // The 2004 start page (FUN_00457850 @ 0x004579d2..
+                    // 0x004579e6, the same in every player's branch):
+                    // FUN_004569e0, FUN_0042b960, FUN_0043eb20 and the
+                    // followers' list emptied (FUN_0043d710), before the
+                    // load or the new game.
+                    if self.files.is_evolution_2004() {
+                        self.with_script(|s, _| s.pre_load_resets_2004());
+                        self.inv2004.followers.clear();
+                    }
                 }
                 Event::NewGame => {
                     self.page_left();
@@ -371,6 +383,13 @@ impl Game {
                     self.new_game_at_2004(chapter);
                 }
                 Event::Load(name) => {
+                    // The 2004 load page's save (@ 0x0045924e..0x00459265)
+                    // and the start page's: the flags, `GAMEOVER`, the bag
+                    // and the dialog table reset before the loader, whose
+                    // chapter `/INIT` reads them.
+                    if self.files.is_evolution_2004() {
+                        self.with_script(|s, _| s.pre_load_resets_2004());
+                    }
                     self.page_left();
                     self.video = None;
                     self.mode = Mode::Warp;
