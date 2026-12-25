@@ -418,8 +418,14 @@ pub struct Running {
     /// The field of view before the dialog (@ 0x0074f2f0).
     pub saved_fov: f32,
     pub video: Option<BodyVideo>,
-    /// The voice's end (the game's seconds), `None` without a voice.
+    /// The voice's length run out on the game's clock (seconds), `None`
+    /// without a voice: the line's end only when no output moves the
+    /// voice's channel on.
     pub voice_end: Option<f64>,
+    /// The voice channel's frames played at the last `IsPlaying`, and when
+    /// they last moved on (`-inf`: never).
+    pub voice_played: u64,
+    pub voice_moved: f64,
     /// `IsPlaying` calls since the voice started (the tests' voice model).
     pub voice_calls: u32,
     /// The head's animation frame (+0x10).

@@ -824,6 +824,7 @@ fn run_tree_game(el: &mut EventLoop<()>, game: OtherGame) -> Result<(), String> 
                 game.install,
                 shown,
                 &crate::a3::evolution_2004_data_dir(),
+                false,
             )?;
             crate::a3::run_evolution_2004_game_on(el, g, true, false).map(|_| ())
         }

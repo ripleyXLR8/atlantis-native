@@ -216,6 +216,29 @@ impl Script {
         } else {
             defnames::ZONES_CLIC
         };
+        if self.is_a3() && key == self.keys.objetenmain {
+            // `OBJETENMAIN=!NAME` / `=NOT_NAME` (atlantis3-gog-fr-3473408
+            // @ 0x00447277..0x004474f0; atlantis4-cd-en-3022848 the same
+            // @ 0x0044c15c..0x0044c329): NAME looked up and compared with
+            // the hand; −1 (false) when it holds NAME, else the variable
+            // itself (true), whatever else the hand holds.
+            let prefix = if self.at(SRC, s, b"!") {
+                1
+            } else if self.at(SRC, s, b"NOT_") {
+                4
+            } else {
+                0
+            };
+            if prefix > 0 {
+                let id = self.id(defnames::OBJETS, SRC, s + prefix);
+                return if self.vars[key] == id {
+                    -1
+                } else {
+                    self.vars[key]
+                };
+            }
+        }
+        let k = &self.keys;
         if key != k.sacados {
             if section == defnames::SUJETS {
                 // A subject is compared by its parameter, not its index.

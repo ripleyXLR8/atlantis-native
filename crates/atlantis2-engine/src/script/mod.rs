@@ -719,6 +719,29 @@ mod tests {
         );
     }
 
+    /// *Atlantis III*'s `OBJETENMAIN=NOT_NAME` / `=!NAME`
+    /// (atlantis3-gog-fr-3473408 @ 0x00447277..0x004474f0): true unless the
+    /// hand holds NAME, whatever else it holds.
+    #[test]
+    fn a3_not_in_hand() {
+        let mut t = b"#PERSONNAGES#\r\nDUMMY\r\n#OBJETS#\r\nDUMMY\r\nBALL , 5\r\nKEY , 6\r\n\
+            #SUJETS#\r\nDUMMY\r\n#VARIABLES#\r\n"
+            .to_vec();
+        for k in Keys::NAMES {
+            t.extend_from_slice(k);
+            t.extend_from_slice(b"\r\n");
+        }
+        t.extend_from_slice(b"#ZONES_CLIC#\r\nDUMMY\r\n#END_OF_FILE#\r\n");
+        let mut s = Script::new_a3(&t).unwrap();
+        let hand = s.keys.objetenmain;
+        for (held, not_ball) in [(0, true), (1, false), (2, true)] {
+            s.vars[hand] = held;
+            assert_eq!(cond(&mut s, "(objetenmain=NOT_BALL)"), not_ball, "{held}");
+            assert_eq!(cond(&mut s, "(ObjetEnMain=!BALL)"), not_ball, "{held}");
+            assert_eq!(cond(&mut s, "(objetenmain=BALL)"), held == 1, "{held}");
+        }
+    }
+
     #[test]
     fn conditions() {
         let mut s = script();

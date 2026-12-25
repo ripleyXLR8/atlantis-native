@@ -546,7 +546,10 @@ impl HdCompositor {
             Some(v) => self.fill_video_bars(v, f.video_pano, out, stride, (ox, oy, dw, dh), false),
             None => {}
         }
-        if opts.sharp_subtitles && texts {
+        // The texts `prepare` uncovered are drawn again: with sharp
+        // subtitles, and on a zoomed video's ramp (as `compose_zoom` does
+        // once fully zoomed).
+        if Self::uncovers_texts(&f, opts, ox) && texts {
             self.draw_text_items(&f, out, stride, (ox, oy, dw, dh), lut, opaque);
         }
     }
@@ -2238,6 +2241,53 @@ mod tests {
         assert!(zoom_share(0.075) > 0.0 && zoom_share(0.075) < 1.0);
         assert_eq!(zoom_share(0.15), 1.0);
         assert_eq!(zoom_share(0.0), 0.0);
+    }
+
+    /// On a move's zoom ramp with Sharp subtitles off, the text `prepare`
+    /// takes off the frame is drawn again (as when fully zoomed).
+    #[test]
+    fn zoom_ramp_keeps_the_text_without_sharp_subtitles() {
+        let (side, h) = (128, 960);
+        let p = VideoPanorama {
+            active: true,
+            tile: 32,
+            width: side,
+            height: h,
+            start: vec![0x0000_ff00; 2 * side * h],
+            end: vec![0x0000_ff00; 2 * side * h],
+            t: 0.075,
+        };
+        let font = crate::subtitles::SubtitleFont::new();
+        let under = vec![0x001fu16; SCREEN_W * SCREEN_H];
+        let lines = vec![b" Words".to_vec()];
+        let mut after = under.clone();
+        font.draw_subtitles(&mut after, SCREEN_W, SCREEN_H, &lines, 0);
+        let mut text = HdText::default();
+        text.set(
+            crate::subtitles::subtitle_items(
+                &lines,
+                0,
+                0,
+                atlantis_data::TextCodePage::Windows1252,
+            ),
+            &under,
+            &after,
+        );
+        let texts = [&text];
+        let f = HdFrame {
+            screen: &after,
+            layer: None,
+            texts: &texts,
+            photo: true,
+            video_pano: Some(&p),
+        };
+        let mut o = video_opts(VideoSides::Zoom);
+        o.widescreen = true;
+        o.sharp_subtitles = false;
+        assert!(zoom_moving(&f) && zoom_share(p.t) < 1.0);
+        let mut out = vec![0u32; 1706 * 960];
+        HdCompositor::new().compose(f, o, &mut out, 1706, 213, 0, 1280, 960);
+        assert!(out.contains(&0x00ff_ffff), "the text's white");
     }
 
     #[test]

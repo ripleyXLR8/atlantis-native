@@ -177,3 +177,28 @@ const VIEW_HASHES: [&str; 6] = [
     "830baa4cc5143d4278763ef0856e4ff5",
     "dac6360f046569e4694f9f5f9f1593ff",
 ];
+
+/// An animation done on the update its play makes at once (`loops` 0:
+/// `TeFrameAnim::update` `0x0056e850` gives loop 0 ≥ 0) signals
+/// "finished" there, which the warp's `+0xc4` hook turns into
+/// `OnAnimationFinished(name)`; it is kept for the binding's callbacks.
+#[test]
+fn an_animation_done_at_its_start_is_reported() {
+    let Some(dir) = install() else { return };
+    let (files, _) = A4Files::open_dir(&dir).unwrap();
+    let first = first_warp_path(&files.read(FIRST_WARP_SCRIPT).unwrap()).unwrap();
+    let node = Node::load(&files, &WarpPath::parse(&first).unwrap()).unwrap();
+    let mut w = atlantis4_engine::warp::Warp::from_node(node);
+    let name = w
+        .node
+        .scene
+        .animations
+        .iter()
+        .map(|a| a.name.clone())
+        .find(|n| n != "background")
+        .expect("an animation in the first node");
+    w.start_animation(&files, &name, 1, false, 1000.0).unwrap();
+    assert!(w.finished_at_play.is_empty(), "loops 1: plays");
+    w.start_animation(&files, &name, 0, false, 2000.0).unwrap();
+    assert_eq!(w.finished_at_play, [name]);
+}

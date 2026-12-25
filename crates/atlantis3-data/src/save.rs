@@ -194,8 +194,10 @@ impl SaveGame {
         }
         let nb_objet = atoi(value(&r.line()));
         let mut objects = Vec::new();
+        // Each object's line whole: the loader's letters-only copy of it
+        // (@ 0x0045d558) is freed unused, the lookup takes the line.
         for _ in 0..nb_objet.max(0) {
-            objects.push(letters_only(&r.line()));
+            objects.push(r.line());
         }
         // @ 0x0043cac0: the header line, then the counts.
         r.line();
@@ -515,7 +517,8 @@ Quaternion3 = 0.812500\n";
     #[test]
     fn loader_quirks() {
         // Keys are not checked; values start two bytes after `=`; object
-        // names keep their letters; a missing quaternion gives no camera.
+        // names are kept whole (the loader's letters-only copy is unused);
+        // a missing quaternion gives no camera.
         let g = SaveGame::parse(
             b"x=_7\nignored\nW = a.wam\nM = 3\nV = 4\nC = 5\nN = 1\n12 = 6\nN = 1\nab-c1d\n\
 //== x\nN = 0\n// Quaternion0 = 1\nQuaternion1 = 0.5\n",
@@ -523,7 +526,7 @@ Quaternion3 = 0.812500\n";
         assert_eq!(g.current_cd, 7);
         assert_eq!(g.wam, b"a.wam");
         assert_eq!(g.flags, vec![(12, 6)]);
-        assert_eq!(g.objects, vec![b"abcd".to_vec()]);
+        assert_eq!(g.objects, vec![b"ab-c1d".to_vec()]);
         assert_eq!(g.quaternion, [None, Some(0.5), None, None]);
         assert_eq!(g.camera(), None);
     }

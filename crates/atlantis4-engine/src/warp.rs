@@ -114,6 +114,9 @@ pub struct Warp {
     pub exits: Vec<WarpExit>,
     /// The global marker flag (`warp+0x424`, from `App+0x86b0`).
     pub markers_shown: bool,
+    /// The animations that finished on the update their play makes at
+    /// once, for `OnAnimationFinished(name)` inside the binding.
+    pub finished_at_play: Vec<String>,
 }
 
 /// The exit name `SetMarker` and the click use: `3D\` + `linkedWarp`
@@ -192,6 +195,7 @@ impl Warp {
             markers,
             exits,
             markers_shown: true,
+            finished_at_play: Vec::new(),
         }
     }
 
@@ -243,7 +247,14 @@ impl Warp {
         a.anim.playing = true;
         a.anim.start_ms = now_ms;
         a.anim.frame = -1;
-        a.anim.update(now_ms);
+        // `TeAnimation::play` (`0x004f58f0`) updates at once: an animation
+        // done on that update (`loops` 0, an empty or out-of-range part)
+        // signals "finished" there (`update` `0x0056e850`, `+0x1c`), which
+        // the warp's `+0xc4` hook turns into `OnAnimationFinished(name)`.
+        if a.anim.update(now_ms).finished {
+            let name = a.name.clone();
+            self.finished_at_play.push(name);
+        }
         Ok(())
     }
 

@@ -106,6 +106,11 @@ pub struct UbbVideo<D: AsRef<[u8]> = Vec<u8>> {
 }
 
 impl<D: AsRef<[u8]>> UbbVideo<D> {
+    /// The file's bytes.
+    pub fn data(&self) -> &[u8] {
+        self.data.as_ref()
+    }
+
     /// Opens a UBB2 file, with zeroed frame buffers, palette and IA buffer.
     pub fn new(data: D) -> Result<Self, DecodeError> {
         let ubb = data.as_ref();

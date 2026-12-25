@@ -501,6 +501,13 @@ impl Sounds {
                 if s.repeat {
                     s.decoder = Decoder::open(files, &s.resolved);
                     data = s.decoder.as_mut().map(Decoder::chunk).unwrap_or_default();
+                    if data.is_empty() {
+                        // A file that opens but gives no samples: the
+                        // original's streaming thread re-opens it for ever
+                        // (@ 0x004f8000..0x004f84cc) beside the frame loop;
+                        // here that loop is the game's, so the stream ends.
+                        s.decoder = None;
+                    }
                 }
             }
             if !data.is_empty() {
@@ -880,6 +887,19 @@ mod tests {
 
     fn sources(s: &Sounds) -> usize {
         lock(&s.core).mixer.source_count()
+    }
+
+    /// A repeating stream whose file opens but holds no samples does not
+    /// hold the game's thread: it plays nothing.
+    #[test]
+    fn a_repeating_sound_without_samples_plays_nothing() {
+        let mut m = MemFiles::new();
+        m.insert("Sounds/Musiques/empty.wav", wav(0, 2));
+        let f = A4Files::new(Arc::new(m));
+        let mut s = Sounds::new("fr");
+        s.play_music(&f, "Sounds/Musiques/empty.wav");
+        s.update(&f, 100.0);
+        assert!(!s.music.is_playing());
     }
 
     #[test]

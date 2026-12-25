@@ -63,6 +63,15 @@ pub use subtitles::{TextPrint, VoiceSlotState};
 /// A decoded sound: rate, channels, interleaved samples.
 type Decoded = (u32, u16, Arc<Vec<i16>>);
 
+/// A gap of the game's clock over which the 15 Hz tick's seconds
+/// accumulator drops the time instead of counting it (the float 10.0
+/// @ 0x0070049c, compared @ 0x0043e59b).
+const STALL_DROPPED: f64 = 10.0;
+
+/// How long no output may leave a dialog voice's channel in place past the
+/// voice's length before the line is taken as over (seconds).
+const VOICE_STALL: f64 = 0.25;
+
 /// The world folders (@ 0x004150b0..0x004151f0, index = `MONDE`).
 pub const WORLDS: [&str; 6] = ["", "hoggar", "ldm", "bagdad", "paleo", "inter"];
 
@@ -1870,6 +1879,23 @@ impl Game {
         }
         // The 15 Hz tick (@ 0x0043e550): the scripts' clocks.
         let mut ticked = false;
+        if now - self.tick_last > STALL_DROPPED {
+            // The scheduler runs a task at most once a pass, with the real
+            // time since its last run (atlantis3-gog-fr-3473408
+            // @ 0x004dd336..0x004dd3a5; atlantis4-cd-en-3022848 the same
+            // @ 0x004a8dc6..0x004a8e35): a stall over 10 s reaches the
+            // tick as one call, whose accumulator drops it (@ 0x0043e59b;
+            // @ 0x004414fb), so it adds nothing to `TIME1` / `TIME2`.
+            ticked = true;
+            let last = self.tick_last;
+            self.tick_last = now;
+            if let Some(s) = self.script.as_mut() {
+                s.tick(now, last);
+            }
+            self.ticks = self.ticks.wrapping_add(1);
+            self.anim_tick = true;
+            self.dialog_tick = true;
+        }
         while now - self.tick_last >= 1.0 / 15.0 {
             ticked = true;
             let last = self.tick_last;
@@ -3588,6 +3614,8 @@ impl Game {
             saved_fov,
             video: None,
             voice_end: None,
+            voice_played: 0,
+            voice_moved: f64::NEG_INFINITY,
             voice_calls: 0,
             head_frame: 0,
             lipsync: None,
@@ -3688,6 +3716,8 @@ impl Game {
         let now = self.now;
         if let Some(r) = self.running.as_mut() {
             r.voice_end = end;
+            r.voice_played = 0;
+            r.voice_moved = f64::NEG_INFINITY;
             r.voice_calls = 0;
             r.head_frame = 0;
             r.lipsync = lipsync;
@@ -3697,9 +3727,19 @@ impl Game {
     }
 
     /// Whether the line's voice still plays (a missing voice never ends).
+    ///
+    /// The original asks the sound library (`CDialogue::Perform`
+    /// @ 0x00467120: the voice loaded and no longer playing), so a line
+    /// lasts until its last sample has been mixed, whenever the samples
+    /// started. Here: while the voice's channel holds samples not yet
+    /// played; when no output moves the channel on (none, or one that
+    /// stopped), until the voice's length has passed on the game's clock
+    /// and the channel has stood still for [`VOICE_STALL`].
     fn voice_playing(&mut self) -> bool {
         let model = self.voice_model;
         let now = self.now;
+        let queued = self.audio.is_playing(CHANNEL_VOICE);
+        let played = self.audio.played(CHANNEL_VOICE);
         let Some(r) = self.running.as_mut() else {
             return false;
         };
@@ -3709,7 +3749,18 @@ impl Game {
                 r.voice_calls += 1;
                 r.voice_calls <= n
             }
-            None => r.voice_end.is_none_or(|e| now < e),
+            None => match r.voice_end {
+                None => true,
+                // Every sample played, or the channel taken away.
+                Some(_) if !queued => false,
+                Some(end) => {
+                    if let Some(p) = played.filter(|&p| p != r.voice_played) {
+                        r.voice_played = p;
+                        r.voice_moved = now;
+                    }
+                    now < end || now - r.voice_moved < VOICE_STALL
+                }
+            },
         };
         self.ev(|| format!("IsPlaying->{}", u8::from(playing)));
         playing
@@ -5241,7 +5292,13 @@ impl Host for Game {
         self.stop_sound_2004_name(name);
     }
 
+    /// `MONDE=n` (@ 0x00449eab..0x00449ed8): both music slots stopped at
+    /// once (`Sound_Stop(0)` 0x00433d30; the last track's name 0x00759328
+    /// is kept) and the subtitle line cleared (0x0040e330), then the world's
+    /// banks and dialogs (0x0044bb30, 0x0040cb00, 0x0040b9c0).
     fn set_monde(&mut self, monde: i32) -> bool {
+        self.audio.stop(CHANNEL_MUSIC);
+        self.subtitle = None;
         // Kept here too: the script is out of `self` while it runs.
         self.world = monde;
         self.load_dialogs(monde);

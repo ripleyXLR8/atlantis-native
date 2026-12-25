@@ -555,10 +555,8 @@ impl Dialogs {
         let objects = Self::sprites(e, &mut self.object_sprites, "OBJETS1.SPR").await;
 
         let mut ubb = None;
-        let mut edges = None;
         if let Some(name) = &l.video {
             if let Some(d) = e.read(name).await {
-                edges = video_edges(&d);
                 match UbbVideo::new(d) {
                     Ok(v) => ubb = Some(v),
                     Err(err) => log::warn!("{name}: {err}"),
@@ -616,10 +614,7 @@ impl Dialogs {
             voice_off_step: l.voice_off && !talking_head,
             kept_screen: l.keep_screen.then(|| e.sys.screen.borrow().clone()),
             kept_hd: l.keep_screen && e.sys.hd_shown(),
-            hd: LineHd {
-                edges,
-                ..LineHd::default()
-            },
+            hd: LineHd::default(),
             ubb,
             spf_count: spf.as_deref().map_or(0, spw_frame_count) as usize,
             spf,
@@ -1181,8 +1176,10 @@ struct LineHd {
     /// `ubb_ia_coverage`): the character, which a wide picture may move.
     body: Vec<u8>,
     /// The edges of the picture that cut the character in the line's
-    /// video (left, right; see [`video_edges`]).
-    edges: Option<(bool, bool)>,
+    /// video (left, right; see [`video_edges`]), decoded the first time a
+    /// widescreen picture needs them (`None` before): the original opens
+    /// the video and starts at once, and only the wide picture uses them.
+    edges: Option<Option<(bool, bool)>>,
     valid: bool,
 }
 
@@ -1265,6 +1262,15 @@ impl LinePlayer {
             drawn = true;
         }
         e.hd_view_on_cpu(tile);
+        let edges = if e.warp.side_tiles() > 0 {
+            let ubb = &self.ubb;
+            *self
+                .hd
+                .edges
+                .get_or_insert_with(|| ubb.as_ref().and_then(|u| video_edges(u.data())))
+        } else {
+            None
+        };
         let mut layer = e.sys.hd.borrow_mut();
         crate::hd::compose_dialog(
             &mut layer,
@@ -1278,7 +1284,7 @@ impl LinePlayer {
             &self.hd.body,
             drawn.then_some((&self.hd.head_pixels[..], &self.hd.head_mask[..])),
             e.sys.hd_options().smooth_interface,
-            self.hd.edges,
+            edges,
         );
         layer.base.copy_from_slice(&self.composite);
         drop(layer);
