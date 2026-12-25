@@ -754,15 +754,15 @@ impl Run {
         if let Some(want) = &r.save {
             let words: Vec<&str> = line.split_whitespace().collect();
             let text = self.saves.get(words[2]).expect("the checkpoint's save");
-            // Not compared: the date (the golden has none) and the camera's
-            // `Quaternion0..3` (the harness's camera model, as `ANGLEWARPX`).
-            let cam = |l: &str| l.starts_with("Quaternion");
+            // Not compared: the date (the golden has none). `Quaternion0..3`
+            // is the one captured at the last warp Escape or load (0x00441080
+            // copies 0x0077b678), identity in these walks, not the camera.
             let got: Vec<String> = String::from_utf8_lossy(text)
                 .lines()
-                .filter(|l| !l.starts_with("DateAndTime") && !cam(l))
+                .filter(|l| !l.starts_with("DateAndTime"))
                 .map(str::to_string)
                 .collect();
-            let want: Vec<String> = want.iter().filter(|l| !cam(l)).cloned().collect();
+            let want: Vec<String> = want.clone();
             if got != want {
                 let i = (0..got.len().max(want.len()))
                     .find(|&i| got.get(i) != want.get(i))

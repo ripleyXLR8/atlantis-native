@@ -72,6 +72,10 @@ const STALL_DROPPED: f64 = 10.0;
 /// voice's length before the line is taken as over (seconds).
 const VOICE_STALL: f64 = 0.25;
 
+/// The decoded sounds kept for replays (bytes of samples), the sounds a
+/// channel plays aside.
+const SOUND_CACHE_BYTES: usize = 48 << 20;
+
 /// The world folders (@ 0x004150b0..0x004151f0, index = `MONDE`).
 pub const WORLDS: [&str; 6] = ["", "hoggar", "ldm", "bagdad", "paleo", "inter"];
 
@@ -241,6 +245,12 @@ pub struct Game {
     /// @ 0x0042ac35 before the Escape handler): the in-game menu's
     /// `BT_BACK` enters the view again with them ([`Game::reenter_view`]).
     escape_angles: (f32, f32),
+    /// The save's quaternion (0x0077b678..0x0077b684, copied by the
+    /// writer through 0x00441080): identity at start (0x0043f0e0), the
+    /// camera's at each Escape from the warp (0x00441000 @ 0x0042ad41,
+    /// before the menu's capture) and the loaded one (0x00441040). Not
+    /// the live camera: a `SAVE=n` quick save keeps the last of those.
+    saved_quaternion: [f32; 4],
     centre: Option<usize>,
     /// The view's place animations, the faces they are drawn into, the
     /// C library's `rand` and the 15 Hz tick count with its "a tick
@@ -579,6 +589,7 @@ impl Game {
             zoom: Zoom::default(),
             moving: Moving::default(),
             escape_angles: (0.0, 0.0),
+            saved_quaternion: [0.0, 0.0, 0.0, 1.0],
             centre: None,
             slots: Slots::default(),
             spw_cache: HashMap::new(),
@@ -1177,6 +1188,11 @@ impl Game {
     /// branch: GOG.com's German install has no `intro_ger.hnm`, so it
     /// plays `intro.hnm` alone, like the other languages.
     pub fn start_intro(&mut self) {
+        // The start-up's player := 0 (0x0045f0c0(0) @ 0x004d68f9): the
+        // data's 1 is for harness entry points only. With no player,
+        // Escape on the start page opens the in-game menu with its load,
+        // save and back buttons off (@ 0x0042af7f..0x0042afa7).
+        self.player = 0;
         let mut videos = if self.release.cd_intro_table() {
             intro_videos_cd(&self.startup.config.langue)
         } else {
@@ -2604,7 +2620,10 @@ impl Game {
         // 2004 program's at the end of every warp draw (FUN_00444870
         // @ 0x00444917, FUN_0043b0a0: no 15 Hz gate).
         if std::mem::take(&mut self.anim_tick) || self.slots.evolution {
-            self.slots.step(self.now, &mut self.rand);
+            // In a dialog (game mode 5) the step skips the hand-over: the
+            // voixoff body's warp pass (@ 0x0046760e) runs it.
+            let dialog = !self.slots.evolution && self.mode == Mode::Dialog;
+            self.slots.step_in(self.now, &mut self.rand, dialog);
         }
         // The renderer leaves the control word 0x0e7f.
         self.camera.fpu = self.renderer.fpu;
@@ -2615,6 +2634,59 @@ impl Game {
             self.draw_cursor();
         }
         true
+    }
+
+    /// The dialog's warp pass (0x00440690 into the body surface): the
+    /// cube with the view's shown place animations drawn into a copy of
+    /// its faces (`sprites`), through the dialog's renderer at the
+    /// dialog's size.
+    fn dialog_cube(&mut self, out: &mut Surface, sprites: bool) {
+        if self.place.faces.any_empty() {
+            return;
+        }
+        let m = self.camera.matrix();
+        let proj = self.camera.projection();
+        self.dialog_renderer.fpu = self.camera.fpu;
+        let sprites = sprites && self.slots.slots.iter().any(|s| s.shown);
+        let (renderer, slots, ticks) = (&mut self.dialog_renderer, &self.slots, self.ticks);
+        match (&self.place.faces, &mut self.work, out) {
+            (Faces::Rgb565(f), work, Surface::Rgb565(out)) => {
+                if sprites {
+                    if !matches!(work, Faces::Rgb565(_)) {
+                        *work = Faces::Rgb565(Default::default());
+                    }
+                    let Faces::Rgb565(w) = work else {
+                        unreachable!()
+                    };
+                    for (a, b) in w.iter_mut().zip(f) {
+                        a.clone_from(b);
+                    }
+                    slots.draw(w, ticks);
+                    renderer.render(w, &m, proj, out);
+                } else {
+                    renderer.render(f, &m, proj, out);
+                }
+            }
+            (Faces::Xrgb8888(f), work, Surface::Xrgb8888(out)) => {
+                if sprites {
+                    if !matches!(work, Faces::Xrgb8888(_)) {
+                        *work = Faces::Xrgb8888(Default::default());
+                    }
+                    let Faces::Xrgb8888(w) = work else {
+                        unreachable!()
+                    };
+                    for (a, b) in w.iter_mut().zip(f) {
+                        a.clone_from(b);
+                    }
+                    slots.draw(w, ticks);
+                    renderer.render(w, &m, proj, out);
+                } else {
+                    renderer.render(f, &m, proj, out);
+                }
+            }
+            _ => {}
+        }
+        self.camera.fpu = self.dialog_renderer.fpu;
     }
 
     /// The cube with the view's sprites drawn into a copy of its faces
@@ -3203,7 +3275,27 @@ impl Game {
             log::warn!("{path}: not found or not APC");
         }
         self.sounds.insert(path.to_string(), s.clone());
+        self.trim_sounds(path);
         s
+    }
+
+    /// Keeps the decoded sounds under [`SOUND_CACHE_BYTES`]: past it, the
+    /// ones no channel holds any more are dropped (all but `keep`). The
+    /// original holds no decoded copy of a finished sound (its music
+    /// slots are freed on stop, 0x00433d30(0)); unbounded, a playthrough's
+    /// music and voices grew this cache past 500 MB.
+    fn trim_sounds(&mut self, keep: &str) {
+        let bytes = |m: &HashMap<String, Option<Decoded>>| -> usize {
+            m.values().flatten().map(|(_, _, pcm)| pcm.len() * 2).sum()
+        };
+        if bytes(&self.sounds) <= SOUND_CACHE_BYTES {
+            return;
+        }
+        self.sounds.retain(|k, v| {
+            k == keep
+                || v.as_ref()
+                    .is_none_or(|(_, _, pcm)| Arc::strong_count(pcm) > 1)
+        });
     }
 
     /// A category's volume: `ftol(GlobalVolume · 0.01f · level)`
@@ -3440,8 +3532,7 @@ impl Game {
                     .collect(),
             })
             .collect();
-        let (yaw, pitch) = self.camera.angles();
-        let q = angles_quaternion(yaw, pitch);
+        let q = self.saved_quaternion;
         let mut g = SaveGame {
             current_cd: self.current_cd,
             // The same writer for the script's quick saves (`SAVE=n`) and
@@ -3806,19 +3897,23 @@ impl Game {
             let fov = self.camera_fov;
             (self.camera.cx, self.camera.cy) = ((sw / 2) as f32, (sh / 2) as f32);
             self.camera.set_fov(fov, sw as u32, sh as u32);
-            let m = self.camera.matrix();
-            let proj = self.camera.projection();
-            self.dialog_renderer.fpu = self.camera.fpu;
-            match (&self.place.faces, &mut r.surface) {
-                (Faces::Rgb565(f), Surface::Rgb565(out)) if !self.place.faces.any_empty() => {
-                    self.dialog_renderer.render(f, &m, proj, out)
+            if r.video.is_some() {
+                // The warp pass into the body surface (0x00440690
+                // @ 0x00467690): the sprite pass's sounds (stopped, a
+                // dialog runs), the shown slots drawn into the faces, the
+                // cube, then the 15 Hz step in game mode 5 (no hand-over).
+                self.anim_sounds_a3();
+                self.dialog_cube(&mut r.surface, true);
+                if std::mem::take(&mut self.anim_tick) {
+                    self.slots.step_in(self.now, &mut self.rand, true);
                 }
-                (Faces::Xrgb8888(f), Surface::Xrgb8888(out)) if !self.place.faces.any_empty() => {
-                    self.dialog_renderer.render(f, &m, proj, out)
-                }
-                _ => {}
+            } else {
+                // No video open: the original makes no warp pass
+                // (@ 0x00467725) and the surface keeps what it held; what
+                // a surface no video ever drew holds is not established,
+                // so the bare panorama is drawn as before.
+                self.dialog_cube(&mut r.surface, false);
             }
-            self.camera.fpu = self.dialog_renderer.fpu;
             match r.video.as_mut() {
                 Some(v) => {
                     r.head_frame = v.draw_next(&mut r.surface, sw, sh);
@@ -3962,7 +4057,12 @@ impl Game {
                         r.hidden = Some((id, state));
                     }
                     self.ev(|| format!("AnimHide({id})"));
+                    // `AnimHide` is HIDEPERSO's 0x0045f610: the slots and
+                    // the show table (id, 1) := 0 (@ 0x0045f688).
                     self.slots.hide(id, 1, self.now);
+                    if let Some(s) = self.script.as_mut() {
+                        s.show_row(id, false, 1);
+                    }
                 }
                 self.perform();
                 return;
@@ -3976,7 +4076,12 @@ impl Game {
         if let Some((id, state)) = self.running.as_mut().and_then(|r| r.hidden.take()) {
             if state != -1 {
                 self.ev(|| format!("AnimShow({id})"));
+                // SHOWPERSO's 0x0045f520: the slot and the show table
+                // (id, 1) := 1 (@ 0x0045f5fb).
                 self.slots.show(id, 1, state, self.now);
+                if let Some(s) = self.script.as_mut() {
+                    s.show_row(id, true, 1);
+                }
             }
         }
     }
@@ -5021,6 +5126,8 @@ impl Host for Game {
     }
 
     fn set_camera_quaternion(&mut self, q: [f32; 4]) {
+        // 0x00441040 writes the save's quaternion too.
+        self.saved_quaternion = q;
         let (yaw, pitch) = quaternion_angles(q);
         self.camera.enter(yaw, pitch);
         self.look.stop();
@@ -5432,6 +5539,35 @@ pub fn intro_videos_cd(langue: &[u8]) -> Vec<(&'static str, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The decoded sounds stay under the cache's bound: the music of
+    /// several worlds decoded in turn (about 40 MB of samples a track)
+    /// does not pile up.
+    #[test]
+    fn the_decoded_sounds_stay_bounded() {
+        let Some(dir) = atlantis3_data::testing::install_dir() else {
+            return;
+        };
+        let mut g = Game::new(atlantis3_data::A3Files::open_dir(&dir).unwrap().0).unwrap();
+        let mut largest = 0;
+        let mut decoded = 0;
+        for w in ["hoggar", "bagdad", "paleo"] {
+            for n in ["muzik04", "muzik05", "muzik06"] {
+                if let Some((_, _, pcm)) = g.sound(&format!("music/{w}/{n}.APC")) {
+                    largest = largest.max(pcm.len() * 2);
+                    decoded += pcm.len() * 2;
+                }
+            }
+        }
+        let kept: usize = g
+            .sounds
+            .values()
+            .flatten()
+            .map(|(_, _, p)| p.len() * 2)
+            .sum();
+        assert!(decoded > SOUND_CACHE_BYTES, "{decoded}");
+        assert!(kept <= SOUND_CACHE_BYTES + largest, "{kept}");
+    }
 
     #[test]
     fn intro_videos_of_the_cd() {

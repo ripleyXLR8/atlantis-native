@@ -107,6 +107,18 @@ impl Script {
             }
             key = match self.names.id(defnames::VARIABLES, &name) {
                 Ok(k) => k,
+                // Atlantis III's `DefName_GetIdName` (0x00460860) logs
+                // "Nom de %s inconnu", shows its error box (0x00446590,
+                // which returns) and gives 0 (@ 0x00460b1e): the line goes
+                // on as key 0, `PERSOJOUEUR`, and the section carries on.
+                Err(e) if self.is_a3() && !self.evolution_2004 => {
+                    let n: String = name.iter().map(|&c| char::from(c)).collect();
+                    self.warn(
+                        "DefName_GetIdName: Nom de %s inconnu:%s",
+                        &format!("{e} ({n})"),
+                    );
+                    0
+                }
                 Err(e) => {
                     self.fail(format!("SetVariables: {e}"));
                     return None;

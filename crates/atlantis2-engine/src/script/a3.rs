@@ -93,6 +93,15 @@ pub struct LoadData {
     pub camera: Option<[f32; 4]>,
 }
 
+/// The [`WAM_NAMES`] index of place `lower` (lower case, with `.wam`), −1
+/// when it is not there (@ 0x0044ba10).
+fn wam_index(lower: &str) -> i32 {
+    WAM_NAMES
+        .iter()
+        .position(|n| lower.strip_suffix(".wam") == Some(n))
+        .map_or(-1, |i| i as i32)
+}
+
 impl Script {
     /// Whether this is *Atlantis III*'s interpreter.
     pub fn is_a3(&self) -> bool {
@@ -242,14 +251,22 @@ impl Script {
     /// emptied (@ 0x0042a020), `RunOneCommand("(chapter=600)")`, then the
     /// way back to the game (@ 0x00451280: `Interp_CloseInterrupt(1)`).
     pub fn new_game_a3(&mut self, host: &mut dyn Host) -> bool {
-        self.flags.iter_mut().for_each(|f| *f = 0);
-        self.set_var_a3("GAMEOVER", 0);
-        self.bag.clear();
-        // The subject table reset (@ 0x00452000 → @ 0x0043bbc0).
-        self.subjects.reset_a3();
+        self.start_page_resets_a3();
         self.run_command(host, b"(chapter=600)");
         self.close_interrupt(host);
         self.fatal.is_none()
+    }
+
+    /// The script's part of the resets every start-page player click runs
+    /// before it tests for a save (@ 0x00452089..0x00452c38, the SuperCine
+    /// `(chapter=666)` branch included): the flags and `GAMEOVER`
+    /// (0x00451190), the bag (0x0042a020) and the subject table
+    /// (0x0043bbc0).
+    pub fn start_page_resets_a3(&mut self) {
+        self.flags.iter_mut().for_each(|f| *f = 0);
+        self.set_var_a3("GAMEOVER", 0);
+        self.bag.clear();
+        self.subjects.reset_a3();
     }
 
     /// `Interp_CloseInterrupt` (@ 0x0044c650): a waiting section goes on,
@@ -317,8 +334,21 @@ impl Script {
         if !self.in_command {
             self.resume_pending = true;
         }
-        self.resume_at = next;
+        self.set_resume_point(next);
         next
+    }
+
+    /// The resume pointer 0x0071895c := the position after the line
+    /// (CINEMA @ 0x0044835e, DIAL @ 0x00448e6f). Inside a `RunOneCommand`
+    /// that position is in its stack copy of the command (0x00447840,
+    /// esp+0x10), dead once it returns: nothing of the chapter runs from
+    /// it, which [`RESUME_NOTHING`](super::RESUME_NOTHING) stands for.
+    fn set_resume_point(&mut self, next: usize) {
+        self.resume_at = if self.in_command {
+            super::RESUME_NOTHING
+        } else {
+            next
+        };
     }
 
     /// `SetVariables` (@ 0x00447af0) for a key other than `FLAGnnn`,
@@ -960,11 +990,7 @@ impl Script {
         let Some(w) = self.world_slot("Changewam") else {
             return false;
         };
-        let index = WAM_NAMES
-            .iter()
-            .position(|n| lower.strip_suffix(".wam") == Some(n))
-            .map_or(-1, |i| i as i32);
-        self.set_flag(FLAG_WORLD_WAM + w, index);
+        self.set_flag(FLAG_WORLD_WAM + w, wam_index(&lower));
         true
     }
 
@@ -1034,6 +1060,16 @@ impl Script {
             }
             self.subjects.set_count(*perso, list.len() as i32);
         }
+        // The loader's per-place set-up (@ 0x0045de18..0x0045de5a, on the
+        // name lower-cased @ 0x0045dd39): the interdimension's is
+        // 0x0044f9c0, flag 897 := 1, so its first view entry sets the
+        // puzzle up again. The loader does not call
+        // `Interp_SetInterdimFlag` (0x0044b910): other places keep the
+        // file's value.
+        let lower = d.wam.to_ascii_lowercase();
+        if lower == "interdim.wam" {
+            self.set_flag(FLAG_INTERDIM, 1);
+        }
         let cmds = host.wam_commands(&d.wam, &self.flags);
         for c in cmds {
             self.run_command(host, c.as_bytes());
@@ -1060,6 +1096,9 @@ impl Script {
             let (v, c) = (self.view_number, self.chapter);
             self.set_flag(FLAG_WORLD_VIEW + w, v);
             self.set_flag(FLAG_WORLD_CHAPTER + w, c);
+            // And the place's index (@ 0x0045e221..0x0045e24a: 0x0044ba10
+            // of the Wam name → flag 1010 + w), what `LOADVUEMONDE` reads.
+            self.set_flag(FLAG_WORLD_WAM + w, wam_index(&lower));
         }
         log::info!("-- Fin de Load --");
         self.fatal.is_none()
@@ -1216,6 +1255,9 @@ impl Script {
         if started {
             self.wait(next)
         } else {
+            // The pointer is written whether the film started or not
+            // (@ 0x0044835e, after the start test @ 0x0044834f).
+            self.set_resume_point(next);
             next
         }
     }

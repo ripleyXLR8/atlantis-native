@@ -22,7 +22,14 @@
 //! sound started by `Play` playing until a stop-all, which the walks never
 //! reach.
 
+use std::cell::Cell;
+
 use super::Game;
+
+/// How long no output may leave a sound object's channel in place past
+/// the file's length before it is taken as stopped (seconds), as for the
+/// dialog voice.
+const SFX_STALL: f64 = 0.25;
 use crate::audio::{csm_gain, CHANNEL_OBJECTS, OBJECT_CHANNELS};
 
 /// A sound loaded by `LoadSfx`.
@@ -42,6 +49,9 @@ struct SfxObject {
     /// The position of its last `PlaySfx3d` (@ 0x00433280); `None` after
     /// a `Play`.
     pos: Option<[f32; 3]>,
+    /// Its channel's played count when last seen moving, and the time of
+    /// that move (`NEG_INFINITY`: never), for [`Game::sfx_playing_at`].
+    moved: Cell<(u64, f64)>,
 }
 
 /// A `PLAYVOICE` slot (@ 0x0074f248 + 0x38 k): its line's text (+0x00,
@@ -111,6 +121,7 @@ impl Game {
                 started: None,
                 channel: None,
                 pos: None,
+                moved: Cell::new((0, f64::NEG_INFINITY)),
             }),
         }
         true
@@ -143,6 +154,7 @@ impl Game {
         o.started = Some(now);
         o.channel = Some(channel);
         o.pos = None;
+        o.moved.set((0, f64::NEG_INFINITY));
         let class = o.class;
         let path = o.name.replace('\\', "/");
         if let Some((rate, ch, pcm)) = self.sound(&path) {
@@ -193,15 +205,43 @@ impl Game {
         Some((self.csounds.objects[i].pos, self.sfx_playing_at(i)))
     }
 
+    /// `IsPlaying` of object `i` (@ 0x00433780 asks the sound library,
+    /// as the dialog line's end does): while its channel holds samples
+    /// not yet played; when no output moves the channel on (none, or one
+    /// that stopped), until the file's length has passed on the game's
+    /// clock and the channel has stood still for [`SFX_STALL`].
     fn sfx_playing_at(&self, i: usize) -> bool {
         let o = &self.csounds.objects[i];
         if self.story_sound_model {
             return o.started.is_some();
         }
-        match (o.started, o.seconds) {
-            (Some(t), Some(s)) => self.now < t + s,
-            _ => false,
+        let (Some(t), Some(s)) = (o.started, o.seconds) else {
+            return false;
+        };
+        let now = self.now;
+        // The channel, unless a later `Play` took it.
+        let channel =
+            o.channel.filter(|&c| {
+                !self.csounds.objects.iter().enumerate().any(|(j, p)| {
+                    j != i && p.channel == Some(c) && p.started.is_some_and(|u| u > t)
+                })
+            });
+        let Some(c) = channel else {
+            return now < t + s;
+        };
+        if !self.audio.is_playing(c) {
+            // Every sample played, or the channel taken away.
+            return false;
         }
+        let (seen, at) = o.moved.get();
+        let at = match self.audio.played(c) {
+            Some(p) if p != seen => {
+                o.moved.set((p, now));
+                now
+            }
+            _ => at,
+        };
+        now < t + s || now - at < SFX_STALL
     }
 
     /// `IsLoaded(name)` (@ 0x00433700): a sound object of that name whose
@@ -320,5 +360,53 @@ impl Game {
             }
             self.csounds.voices[k] = VoiceSlot::default();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn game() -> Option<Game> {
+        let dir = atlantis3_data::testing::install_dir()?;
+        Game::new(atlantis3_data::A3Files::open_dir(&dir).ok()?.0).ok()
+    }
+
+    /// `IsPlaying` (@ 0x00433780) is the sound library's: an object whose
+    /// channel has played every sample has stopped though its length has
+    /// not passed on the game's clock (a held clock, the web's hidden
+    /// tab), and one whose channel still moves plays on past it.
+    #[test]
+    fn sound_objects_end_when_their_channel_drains() {
+        let Some(mut g) = game() else {
+            return;
+        };
+        let name = "sfx\\500.apc";
+        assert!(g.sfx_load(name, 0, 1));
+        let i = g.sfx_index(name).unwrap();
+        let len = g.csounds.objects[i].seconds.unwrap();
+        g.now = 100.0;
+        g.sfx_play(name);
+        let c = g.csounds.objects[i].channel.unwrap();
+        assert!(g.sfx_playing_at(i));
+        // The output moves the channel on: past the length on the clock,
+        // still playing while it moves.
+        let mut buf = vec![0.0f32; 2 * 64];
+        g.audio.fill(&mut buf, 22050, 2);
+        g.now = 100.0 + len + 0.1;
+        assert!(g.audio.is_playing(c));
+        assert!(g.sfx_playing_at(i), "the channel moved just now");
+        // Drained before the clock's end: stopped.
+        g.now = 100.0;
+        let mut big = vec![0.0f32; 2 * 22050 * (len as usize + 2)];
+        g.audio.fill(&mut big, 22050, 2);
+        assert!(!g.audio.is_playing(c));
+        assert!(!g.sfx_playing_at(i));
+        // No output: the clock decides, as before.
+        g.sfx_play(name);
+        g.now = 100.0 + len - 0.01;
+        assert!(g.sfx_playing_at(i));
+        g.now = 100.0 + len + 0.01;
+        assert!(!g.sfx_playing_at(i));
     }
 }

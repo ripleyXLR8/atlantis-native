@@ -227,6 +227,10 @@ impl Game {
                     // 0x0042c618).
                     self.stop_all_sfx_2004();
                 } else {
+                    // The save's quaternion from the camera (0x00441000
+                    // @ 0x0042ad41, before the capture).
+                    let (yaw, pitch) = self.camera.angles();
+                    self.saved_quaternion = super::angles_quaternion(yaw, pitch);
                     // Every sound object stopped (@ 0x0042acff → 0x00433580:
                     // the sound map 0x00759340 walked, `PLAYSOUND`'s and the
                     // puzzles' sounds with the rest).
@@ -351,6 +355,22 @@ impl Game {
         self.menu_events(events);
     }
 
+    /// The resets each start-page player click runs before its save test
+    /// and its SuperCine branch (@ 0x00452089..0x00452c38): the flags and
+    /// `GAMEOVER` (0x00451190), the 21 puzzle reload bytes := 1
+    /// (0x00459e70), the coffer's lid (0x004c1e20), the bag (0x0042a020)
+    /// and the subject table (0x0043bbc0); the player (0x0045f0c0) follows.
+    fn start_page_click_resets(&mut self) {
+        if let Some(s) = self.script.as_mut() {
+            s.flags.iter_mut().for_each(|f| *f = 0);
+        }
+        self.puzzles.after_load();
+        self.after_load_hook();
+        if let Some(s) = self.script.as_mut() {
+            s.start_page_resets_a3();
+        }
+    }
+
     /// The menus' events, in order.
     fn menu_events(&mut self, events: Vec<Event>) {
         for e in events {
@@ -362,6 +382,9 @@ impl Game {
                 Event::WriteCfg => self.write_cfg(),
                 Event::Exists(..) => {}
                 Event::Player(n) => {
+                    if self.a3_place_hooks() {
+                        self.start_page_click_resets();
+                    }
                     self.player = n;
                     self.play_time_slot(n);
                     // The 2004 start page (FUN_00457850 @ 0x004579d2..
@@ -691,6 +714,77 @@ mod tests {
     fn game() -> Option<Game> {
         let dir = atlantis3_data::testing::install_dir()?;
         Game::new(atlantis3_data::A3Files::open_dir(&dir).ok()?.0).ok()
+    }
+
+    /// Every start-page player click resets the flags, the 21 puzzle
+    /// reload bytes, the bag and the subjects before its save test and
+    /// its SuperCine branch (@ 0x00452089..0x00452c38): a second game in
+    /// the same session rebuilds the wolves' table.
+    #[test]
+    fn a_player_click_resets_the_puzzles() {
+        let Some(mut g) = game() else {
+            return;
+        };
+        g.puzzles.paleo.wolves_fresh = false;
+        if let Some(s) = g.script.as_mut() {
+            s.flags[26] = 1;
+        }
+        g.menu_events(vec![
+            Event::Player(5),
+            Event::Command(b"(Flag27=1)".to_vec()),
+        ]);
+        assert!(g.puzzles.paleo.wolves_fresh);
+        let s = g.script.as_ref().unwrap();
+        assert_eq!((s.flags[26], s.flags[27]), (0, 1));
+        assert_eq!(g.player, 5);
+    }
+
+    /// The start-up sets the player to 0 (@ 0x004d68f9), so Escape on the
+    /// boot start page opens the in-game menu (@ 0x0042af7f..0x0042afa7).
+    #[test]
+    fn escape_on_the_boot_start_page_opens_the_menu() {
+        let Some(mut g) = game() else {
+            return;
+        };
+        g.start_intro();
+        assert_eq!(g.player, 0);
+        g.video = None;
+        assert!(g.show_start_page());
+        g.escape();
+        assert_eq!(g.menus.page, PAGE_MAIN);
+    }
+
+    /// The save's quaternion is the one captured at the last Escape from
+    /// the warp (0x00441000 @ 0x0042ad41), identity before (0x0043f0e0),
+    /// not the live camera (0x00441080 copies 0x0077b678).
+    #[test]
+    fn saves_write_the_escape_quaternion() {
+        let Some(mut g) = game() else {
+            return;
+        };
+        assert!(g.new_game());
+        let quaternion = |g: &mut Game| {
+            let name = g.save_game().unwrap();
+            let text = String::from_utf8_lossy(&g.read_save(&name).unwrap()).into_owned();
+            text.lines()
+                .filter(|l| l.starts_with("Quaternion"))
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        };
+        g.camera.enter(1.0, 0.0);
+        let identity = quaternion(&mut g);
+        let parse = |q: &[String]| -> Vec<f32> {
+            q.iter()
+                .map(|l| l.rsplit('=').next().unwrap().trim().parse().unwrap())
+                .collect()
+        };
+        assert_eq!(parse(&identity), [0.0, 0.0, 0.0, 1.0]);
+        g.mode = Mode::Warp;
+        g.escape();
+        assert_eq!(
+            g.saved_quaternion,
+            super::super::angles_quaternion(1.0, 0.0)
+        );
     }
 
     /// `Atlantis3.cfg`'s `Time` counters (@ 0x00408f80, @ 0x00452000):
