@@ -110,3 +110,14 @@ fn load_in_the_interdimension_sets_its_flag() {
     assert!(s.load_a3(&mut h, &load_data("Hoggar.wam", 1, vec![(897, 1)])));
     assert_eq!(s.flags[897], 1);
 }
+
+/// Finding 6: the loader's last step writes the place's index into
+/// flag 1010 + world (@ 0x0045e221..0x0045e24a), whatever the file held.
+#[test]
+fn load_writes_the_world_place_index() {
+    let Some((mut s, mut h)) = script("#\n/INIT\n/FININIT\n") else {
+        return;
+    };
+    assert!(s.load_a3(&mut h, &load_data("Hoggar.wam", 1, vec![(1011, 9)])));
+    assert_eq!(s.flags[1011], 4, "hoggar's index in the place table");
+}

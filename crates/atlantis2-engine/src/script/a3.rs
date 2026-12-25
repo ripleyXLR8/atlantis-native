@@ -1053,6 +1053,9 @@ impl Script {
             let (v, c) = (self.view_number, self.chapter);
             self.set_flag(FLAG_WORLD_VIEW + w, v);
             self.set_flag(FLAG_WORLD_CHAPTER + w, c);
+            // And the place's index (@ 0x0045e221..0x0045e24a: 0x0044ba10
+            // of the Wam name → flag 1010 + w), what `LOADVUEMONDE` reads.
+            self.set_flag(FLAG_WORLD_WAM + w, wam_index(&lower));
         }
         log::info!("-- Fin de Load --");
         self.fatal.is_none()
