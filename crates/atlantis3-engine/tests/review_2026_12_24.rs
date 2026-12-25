@@ -4,7 +4,7 @@
 //!
 //! Needs the game: `ATLANTIS3_DATA` = the installed folder.
 
-use atlantis2_engine::script::{Host, Script};
+use atlantis2_engine::script::{Host, Script, RESUME_NOTHING};
 use atlantis3_data::A3Files;
 
 /// A host whose chapter 0 is `chapter`, films always start.
@@ -55,4 +55,27 @@ fn unknown_set_key_carries_on() {
         .warnings
         .iter()
         .any(|w| w.starts_with("DefName_GetIdName: Nom de %s inconnu")));
+}
+
+/// Finding 1: a wait line run by `RunOneCommand` leaves the resume pointer
+/// in the command's dead stack copy (CINEMA @ 0x0044835e, 0x00447840
+/// esp+0x10): a later `Interp_CloseInterrupt` runs nothing of the chapter
+/// (before the fix: the chapter text from the command's offset, its
+/// `/INIT` lines again).
+#[test]
+fn command_cinema_resume_point_is_not_chapter_text() {
+    let Some((mut s, mut h)) = script("#2345678901234\n/INIT\n/set(Flag100=7)\n/FININIT\n/001\n/con(Flag999=1)\n/000\n")
+    else {
+        return;
+    };
+    assert_eq!(s.flags[100], 7);
+    s.flags[100] = 0;
+    s.run_command(&mut h, b"(Cinema=69,fps=25)");
+    assert_eq!(h.films, [69]);
+    assert_eq!(s.resume_at, RESUME_NOTHING);
+    // Escape during a travel video, then its end (0x0044c620(1) then
+    // `Interp_CloseInterrupt`).
+    s.interrupt_lock();
+    s.close_interrupt(&mut h);
+    assert_eq!(s.flags[100], 0, "the chapter's /INIT did not run again");
 }

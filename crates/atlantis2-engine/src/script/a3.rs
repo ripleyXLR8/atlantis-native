@@ -289,8 +289,21 @@ impl Script {
         if !self.in_command {
             self.resume_pending = true;
         }
-        self.resume_at = next;
+        self.set_resume_point(next);
         next
+    }
+
+    /// The resume pointer 0x0071895c := the position after the line
+    /// (CINEMA @ 0x0044835e, DIAL @ 0x00448e6f). Inside a `RunOneCommand`
+    /// that position is in its stack copy of the command (0x00447840,
+    /// esp+0x10), dead once it returns: nothing of the chapter runs from
+    /// it, which [`RESUME_NOTHING`](super::RESUME_NOTHING) stands for.
+    fn set_resume_point(&mut self, next: usize) {
+        self.resume_at = if self.in_command {
+            super::RESUME_NOTHING
+        } else {
+            next
+        };
     }
 
     /// `SetVariables` (@ 0x00447af0) for a key other than `FLAGnnn`,
@@ -1180,6 +1193,9 @@ impl Script {
         if started {
             self.wait(next)
         } else {
+            // The pointer is written whether the film started or not
+            // (@ 0x0044835e, after the start test @ 0x0044834f).
+            self.set_resume_point(next);
             next
         }
     }
