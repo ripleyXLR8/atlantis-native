@@ -75,6 +75,12 @@ impl Script {
                 } else {
                     match self.names.id(defnames::VARIABLES, &key) {
                         Ok(k) => k,
+                        // As in `SetVariables`: A3's lookup gives 0 after
+                        // its error box (0x00460860 @ 0x00460b1e).
+                        Err(e) if self.is_a3() && !self.evolution_2004 => {
+                            self.warn("DefName_GetIdName: Nom de %s inconnu:%s", &e.to_string());
+                            0
+                        }
                         Err(e) => {
                             self.fail(e.to_string());
                             return None;
