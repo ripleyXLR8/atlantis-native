@@ -223,14 +223,22 @@ impl Script {
     /// emptied (@ 0x0042a020), `RunOneCommand("(chapter=600)")`, then the
     /// way back to the game (@ 0x00451280: `Interp_CloseInterrupt(1)`).
     pub fn new_game_a3(&mut self, host: &mut dyn Host) -> bool {
-        self.flags.iter_mut().for_each(|f| *f = 0);
-        self.set_var_a3("GAMEOVER", 0);
-        self.bag.clear();
-        // The subject table reset (@ 0x00452000 → @ 0x0043bbc0).
-        self.subjects.reset_a3();
+        self.start_page_resets_a3();
         self.run_command(host, b"(chapter=600)");
         self.close_interrupt(host);
         self.fatal.is_none()
+    }
+
+    /// The script's part of the resets every start-page player click runs
+    /// before it tests for a save (@ 0x00452089..0x00452c38, the SuperCine
+    /// `(chapter=666)` branch included): the flags and `GAMEOVER`
+    /// (0x00451190), the bag (0x0042a020) and the subject table
+    /// (0x0043bbc0).
+    pub fn start_page_resets_a3(&mut self) {
+        self.flags.iter_mut().for_each(|f| *f = 0);
+        self.set_var_a3("GAMEOVER", 0);
+        self.bag.clear();
+        self.subjects.reset_a3();
     }
 
     /// `Interp_CloseInterrupt` (@ 0x0044c650): a waiting section goes on,
