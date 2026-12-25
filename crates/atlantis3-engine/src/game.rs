@@ -63,6 +63,10 @@ pub use subtitles::{TextPrint, VoiceSlotState};
 /// A decoded sound: rate, channels, interleaved samples.
 type Decoded = (u32, u16, Arc<Vec<i16>>);
 
+/// The decoded sounds kept for replays (bytes of samples), the sounds a
+/// channel plays aside.
+const SOUND_CACHE_BYTES: usize = 48 << 20;
+
 /// The world folders (@ 0x004150b0..0x004151f0, index = `MONDE`).
 pub const WORLDS: [&str; 6] = ["", "hoggar", "ldm", "bagdad", "paleo", "inter"];
 
@@ -3238,7 +3242,24 @@ impl Game {
             log::warn!("{path}: not found or not APC");
         }
         self.sounds.insert(path.to_string(), s.clone());
+        self.trim_sounds(path);
         s
+    }
+
+    /// Keeps the decoded sounds under [`SOUND_CACHE_BYTES`]: past it, the
+    /// ones no channel holds any more are dropped (all but `keep`). The
+    /// original holds no decoded copy of a finished sound (its music
+    /// slots are freed on stop, 0x00433d30(0)); unbounded, a playthrough's
+    /// music and voices grew this cache past 500 MB.
+    fn trim_sounds(&mut self, keep: &str) {
+        let bytes = |m: &HashMap<String, Option<Decoded>>| -> usize {
+            m.values().flatten().map(|(_, _, pcm)| pcm.len() * 2).sum()
+        };
+        if bytes(&self.sounds) <= SOUND_CACHE_BYTES {
+            return;
+        }
+        self.sounds
+            .retain(|k, v| k == keep || v.as_ref().is_none_or(|(_, _, pcm)| Arc::strong_count(pcm) > 1));
     }
 
     /// A category's volume: `ftol(GlobalVolume · 0.01f · level)`
@@ -5447,6 +5468,30 @@ pub fn intro_videos_cd(langue: &[u8]) -> Vec<(&'static str, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The decoded sounds stay under the cache's bound: the music of
+    /// several worlds decoded in turn (about 40 MB of samples a track)
+    /// does not pile up.
+    #[test]
+    fn the_decoded_sounds_stay_bounded() {
+        let Some(dir) = atlantis3_data::testing::install_dir() else {
+            return;
+        };
+        let mut g = Game::new(atlantis3_data::A3Files::open_dir(&dir).unwrap().0).unwrap();
+        let mut largest = 0;
+        let mut decoded = 0;
+        for w in ["hoggar", "bagdad", "paleo"] {
+            for n in ["muzik04", "muzik05", "muzik06"] {
+                if let Some((_, _, pcm)) = g.sound(&format!("music/{w}/{n}.APC")) {
+                    largest = largest.max(pcm.len() * 2);
+                    decoded += pcm.len() * 2;
+                }
+            }
+        }
+        let kept: usize = g.sounds.values().flatten().map(|(_, _, p)| p.len() * 2).sum();
+        assert!(decoded > SOUND_CACHE_BYTES, "{decoded}");
+        assert!(kept <= SOUND_CACHE_BYTES + largest, "{kept}");
+    }
 
     #[test]
     fn intro_videos_of_the_cd() {
