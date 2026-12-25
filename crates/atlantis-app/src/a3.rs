@@ -377,10 +377,7 @@ pub struct A3App {
 
 /// The default output device's stream pulling from the game's mix;
 /// `lost` set when the device goes away.
-fn open_output(
-    game: &Game,
-    lost: &Arc<std::sync::atomic::AtomicBool>,
-) -> Option<cpal::Stream> {
+fn open_output(game: &Game, lost: &Arc<std::sync::atomic::AtomicBool>) -> Option<cpal::Stream> {
     let audio = game.audio.clone();
     crate::audio_out::start_watched(
         move |out, rate, channels| audio.fill(out, rate, channels),

@@ -1614,8 +1614,12 @@ impl Stage {
             log::warn!("{file}: not found");
             return false;
         };
-        let mut film = match Film::open(&lossy(name), Arc::from(data), Depth::Xrgb8888, self.film_now())
-        {
+        let mut film = match Film::open(
+            &lossy(name),
+            Arc::from(data),
+            Depth::Xrgb8888,
+            self.film_now(),
+        ) {
             Ok(f) => f,
             Err(e) => {
                 log::warn!("{file}: {e:?}");

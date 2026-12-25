@@ -907,7 +907,15 @@ pub fn window_app(
     // window without the focus): silence, the voices kept where they are.
     let paused = Arc::new(AtomicBool::new(false));
     #[allow(unused_mut)]
-    let mut app = A2App::new(engine, label, fullscreen, size, None, paused, Instant::now());
+    let mut app = A2App::new(
+        engine,
+        label,
+        fullscreen,
+        size,
+        None,
+        paused,
+        Instant::now(),
+    );
     #[cfg(not(target_arch = "wasm32"))]
     {
         app._audio = open_audio(&app.engine, &app.paused, &app.audio_lost);
