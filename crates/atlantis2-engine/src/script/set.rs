@@ -113,7 +113,10 @@ impl Script {
                 // on as key 0, `PERSOJOUEUR`, and the section carries on.
                 Err(e) if self.is_a3() && !self.evolution_2004 => {
                     let n: String = name.iter().map(|&c| char::from(c)).collect();
-                    self.warn("DefName_GetIdName: Nom de %s inconnu:%s", &format!("{e} ({n})"));
+                    self.warn(
+                        "DefName_GetIdName: Nom de %s inconnu:%s",
+                        &format!("{e} ({n})"),
+                    );
                     0
                 }
                 Err(e) => {

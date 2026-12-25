@@ -65,7 +65,8 @@ fn unknown_set_key_carries_on() {
 /// `/INIT` lines again).
 #[test]
 fn command_cinema_resume_point_is_not_chapter_text() {
-    let Some((mut s, mut h)) = script("#2345678901234\n/INIT\n/set(Flag100=7)\n/FININIT\n/001\n/con(Flag999=1)\n/000\n")
+    let Some((mut s, mut h)) =
+        script("#2345678901234\n/INIT\n/set(Flag100=7)\n/FININIT\n/001\n/con(Flag999=1)\n/000\n")
     else {
         return;
     };
@@ -195,7 +196,13 @@ fn dialog_hidden_animations_stay_hidden_in_the_show_table() {
     g.run_command("(ShowPerso=HOG_BOSS)");
     g.run_command("(ShowPerso=CMP_BOSS)");
     for id in [10, 13] {
-        let row = g.script().unwrap().shown.iter().find(|r| r.id == id && r.kind == 1).cloned();
+        let row = g
+            .script()
+            .unwrap()
+            .shown
+            .iter()
+            .find(|r| r.id == id && r.kind == 1)
+            .cloned();
         assert_eq!(row.map(|r| r.shown), Some(true), "id {id}");
     }
     g.start_dialog_now(11, false);
@@ -207,7 +214,13 @@ fn dialog_hidden_animations_stay_hidden_in_the_show_table() {
     let events = g.dialog_events.take().unwrap();
     for id in [10, 13] {
         assert!(events.contains(&format!("AnimHide({id})")), "{events:?}");
-        let row = g.script().unwrap().shown.iter().find(|r| r.id == id && r.kind == 1).cloned();
+        let row = g
+            .script()
+            .unwrap()
+            .shown
+            .iter()
+            .find(|r| r.id == id && r.kind == 1)
+            .cloned();
         assert_eq!(row.map(|r| r.shown), Some(false), "id {id}");
     }
 }

@@ -3258,8 +3258,11 @@ impl Game {
         if bytes(&self.sounds) <= SOUND_CACHE_BYTES {
             return;
         }
-        self.sounds
-            .retain(|k, v| k == keep || v.as_ref().is_none_or(|(_, _, pcm)| Arc::strong_count(pcm) > 1));
+        self.sounds.retain(|k, v| {
+            k == keep
+                || v.as_ref()
+                    .is_none_or(|(_, _, pcm)| Arc::strong_count(pcm) > 1)
+        });
     }
 
     /// A category's volume: `ftol(GlobalVolume · 0.01f · level)`
@@ -5488,7 +5491,12 @@ mod tests {
                 }
             }
         }
-        let kept: usize = g.sounds.values().flatten().map(|(_, _, p)| p.len() * 2).sum();
+        let kept: usize = g
+            .sounds
+            .values()
+            .flatten()
+            .map(|(_, _, p)| p.len() * 2)
+            .sum();
         assert!(decoded > SOUND_CACHE_BYTES, "{decoded}");
         assert!(kept <= SOUND_CACHE_BYTES + largest, "{kept}");
     }

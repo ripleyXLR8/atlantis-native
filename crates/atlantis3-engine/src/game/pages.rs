@@ -710,7 +710,10 @@ mod tests {
         if let Some(s) = g.script.as_mut() {
             s.flags[26] = 1;
         }
-        g.menu_events(vec![Event::Player(5), Event::Command(b"(Flag27=1)".to_vec())]);
+        g.menu_events(vec![
+            Event::Player(5),
+            Event::Command(b"(Flag27=1)".to_vec()),
+        ]);
         assert!(g.puzzles.paleo.wolves_fresh);
         let s = g.script.as_ref().unwrap();
         assert_eq!((s.flags[26], s.flags[27]), (0, 1));
@@ -759,7 +762,10 @@ mod tests {
         assert_eq!(parse(&identity), [0.0, 0.0, 0.0, 1.0]);
         g.mode = Mode::Warp;
         g.escape();
-        assert_eq!(g.saved_quaternion, super::super::angles_quaternion(1.0, 0.0));
+        assert_eq!(
+            g.saved_quaternion,
+            super::super::angles_quaternion(1.0, 0.0)
+        );
     }
 
     /// `Atlantis3.cfg`'s `Time` counters (@ 0x00408f80, @ 0x00452000):

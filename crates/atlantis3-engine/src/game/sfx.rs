@@ -220,11 +220,12 @@ impl Game {
         };
         let now = self.now;
         // The channel, unless a later `Play` took it.
-        let channel = o.channel.filter(|&c| {
-            !self.csounds.objects.iter().enumerate().any(|(j, p)| {
-                j != i && p.channel == Some(c) && p.started.is_some_and(|u| u > t)
-            })
-        });
+        let channel =
+            o.channel.filter(|&c| {
+                !self.csounds.objects.iter().enumerate().any(|(j, p)| {
+                    j != i && p.channel == Some(c) && p.started.is_some_and(|u| u > t)
+                })
+            });
         let Some(c) = channel else {
             return now < t + s;
         };
